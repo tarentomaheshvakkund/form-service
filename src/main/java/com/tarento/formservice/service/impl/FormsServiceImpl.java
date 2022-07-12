@@ -77,7 +77,6 @@ import com.tarento.formservice.utils.CloudStorage;
 import com.tarento.formservice.utils.Constants;
 import com.tarento.formservice.utils.DateUtils;
 import com.tarento.formservice.utils.WorkflowUtil;
-import com.tarento.formservice.utils.NotificationService.NotificationUtil;
 
 @Service(Constants.ServiceRepositories.FORM_SERVICE)
 public class FormsServiceImpl implements FormsService {
@@ -948,12 +947,12 @@ public class FormsServiceImpl implements FormsService {
 							activityService.applicationActivity(applicationData, updatedAppData, userInfo);
 						}
 
-						// send notification
-						if (action.equals(Constants.WorkflowActions.ASSIGN_INSPECTOR)) {
-							NotificationUtil.SendNotification(updatedAppData, action, userInfo);
-						} else {
-							NotificationUtil.SendNotification(applicationData, action, userInfo);
-						}
+						/*
+						 * // send notification if
+						 * (action.equals(Constants.WorkflowActions.ASSIGN_INSPECTOR)) {
+						 * NotificationUtil.SendNotification(updatedAppData, action, userInfo); } else {
+						 * NotificationUtil.SendNotification(applicationData, action, userInfo); }
+						 */
 					}
 				}
 			} catch (Exception e) {
