@@ -12,21 +12,19 @@ import org.elasticsearch.action.search.MultiSearchResponse;
 import org.elasticsearch.action.search.SearchRequest;
 import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.aggregations.Aggregation;
 import org.elasticsearch.search.aggregations.Aggregations;
 import org.elasticsearch.search.aggregations.bucket.filter.ParsedFilter;
 import org.elasticsearch.search.aggregations.bucket.terms.ParsedStringTerms;
 import org.elasticsearch.search.aggregations.bucket.terms.Terms;
-import org.elasticsearch.search.aggregations.metrics.ParsedCardinality;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tarento.formservice.dao.FormsDao;
 import com.tarento.formservice.model.ActivityLogs;
-import com.tarento.formservice.model.FormData;
 import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.State;
 import com.tarento.formservice.model.StateMatrix;
@@ -127,9 +125,9 @@ public class FormsDaoImpl implements FormsDao {
 			if (!aggregationName.equals("Total Pending")) {
 				ParsedFilter filters = aggregations.get(aggregationName);
 				Aggregations subAggregations = filters.getAggregations();
-				ParsedCardinality value = subAggregations.get("Count");
+				Aggregation value = subAggregations.get("Count");
 				Map<String, Object> eachRecordMap = new HashMap<String, Object>();
-				eachRecordMap.put(aggregationName, value.getValue());
+				//eachRecordMap.put(aggregationName, ((Object) value).getValue());
 				responseData.add(eachRecordMap);
 			} else {
 				ParsedStringTerms subjects = aggregations.get(aggregationName);

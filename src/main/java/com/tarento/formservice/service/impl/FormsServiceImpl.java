@@ -246,20 +246,20 @@ public class FormsServiceImpl implements FormsService {
 			// login and only published form for institute login
 			for (Role role : userInfo.getRoles()) {
 				if (role.getName().equalsIgnoreCase(Roles.INSTITUTION.name())) {
-					boolQuery.must(QueryBuilders.matchPhraseQuery(Constants.STATUS, Status.PUBLISH.name()));
+					boolQuery.must(QueryBuilders.matchQuery(Constants.STATUS, Status.PUBLISH.name()));
 				} else if (role.getName().equalsIgnoreCase(Roles.REGULATOR.name())
 						|| role.getName().equalsIgnoreCase(Roles.INSPECTOR.name())) {
 					boolQuery
 							.should(QueryBuilders.boolQuery()
-									.mustNot(QueryBuilders.matchPhraseQuery(Constants.STATUS, Status.DRAFT.name())))
+									.mustNot(QueryBuilders.matchQuery(Constants.STATUS, Status.DRAFT.name())))
 							.should(QueryBuilders.boolQuery()
-									.must(QueryBuilders.matchPhraseQuery(Constants.STATUS, Status.DRAFT.name()))
-									.must(QueryBuilders.matchPhraseQuery(Constants.Parameters.UPDATED_BY,
+									.must(QueryBuilders.matchQuery(Constants.STATUS, Status.DRAFT.name()))
+									.must(QueryBuilders.matchQuery(Constants.Parameters.UPDATED_BY,
 											userInfo.getId())));
 				}
 			}
 		} else {
-			boolQuery.must(QueryBuilders.matchPhraseQuery(Constants.STATUS, Status.PUBLISH.name()));
+			boolQuery.must(QueryBuilders.matchQuery(Constants.STATUS, Status.PUBLISH.name()));
 		}
 
 		return boolQuery;
