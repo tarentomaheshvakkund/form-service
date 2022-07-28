@@ -74,5 +74,7 @@ public interface FormsService {
 	public void submitBulkInspection(List<IncomingData> inspectionDataList, UserInfo userInfo);
 
 	public void consentBulkApplication(List<Consent> consentList, UserInfo userInfo);
+	
+	public List<Map<String, Object>> getAllFormsMetaInfo();
 
 }

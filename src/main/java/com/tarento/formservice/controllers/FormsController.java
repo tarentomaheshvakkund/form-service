@@ -380,6 +380,15 @@ public class FormsController {
 			modelList.add(new KeyValue(key.name(), key));
 		return ResponseGenerator.successResponse(modelList);
 	}
+	
+	@GetMapping(value = PathRoutes.FormServiceApi.GET_ALL_FORM_META_INFO)
+	public String getAllFormsMetaInfo() throws IOException {
+		List<Map<String, Object>> response = formsService.getAllFormsMetaInfo();
+		if (response != null) {
+			return ResponseGenerator.successResponse(response);
+		}
+		return ResponseGenerator.failureResponse();
+	}
 
 	@PostMapping(value = PathRoutes.FormServiceApi.GPS_TAGGING)
 	public String gpsTagging(@RequestBody IncomingData incomingData,

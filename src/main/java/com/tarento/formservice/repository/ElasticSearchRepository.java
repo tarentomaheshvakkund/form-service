@@ -141,7 +141,6 @@ public class ElasticSearchRepository {
 					XContentType.JSON);
 			LOGGER.info("Index request: " + indexRequest);
 			IndexResponse response = client.index(indexRequest, RequestOptions.DEFAULT);
-			client2.index(indexRequest, RequestOptions.DEFAULT);
 			if (!StringUtils.isBlank(response.toString()))
 				LOGGER.info("Response : {}", response);
 		} catch (Exception e) {

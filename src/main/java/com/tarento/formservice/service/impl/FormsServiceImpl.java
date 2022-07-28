@@ -26,6 +26,7 @@ import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.aggregations.AggregationBuilders;
 import org.elasticsearch.search.aggregations.BucketOrder;
 import org.elasticsearch.search.aggregations.bucket.filter.FilterAggregationBuilder;
+import org.elasticsearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.sort.SortBuilders;
 import org.elasticsearch.search.sort.SortOrder;
@@ -77,6 +78,7 @@ import com.tarento.formservice.utils.CloudStorage;
 import com.tarento.formservice.utils.Constants;
 import com.tarento.formservice.utils.DateUtils;
 import com.tarento.formservice.utils.WorkflowUtil;
+import com.tarento.formservice.utils.NotificationService.NotificationUtil;
 
 @Service(Constants.ServiceRepositories.FORM_SERVICE)
 public class FormsServiceImpl implements FormsService {
@@ -947,12 +949,12 @@ public class FormsServiceImpl implements FormsService {
 							activityService.applicationActivity(applicationData, updatedAppData, userInfo);
 						}
 
-						/*
-						 * // send notification if
-						 * (action.equals(Constants.WorkflowActions.ASSIGN_INSPECTOR)) {
-						 * NotificationUtil.SendNotification(updatedAppData, action, userInfo); } else {
-						 * NotificationUtil.SendNotification(applicationData, action, userInfo); }
-						 */
+						// send notification
+						if (action.equals(Constants.WorkflowActions.ASSIGN_INSPECTOR)) {
+							NotificationUtil.SendNotification(updatedAppData, action, userInfo);
+						} else {
+							NotificationUtil.SendNotification(applicationData, action, userInfo);
+						}
 					}
 				}
 			} catch (Exception e) {
@@ -1062,6 +1064,7 @@ public class FormsServiceImpl implements FormsService {
 			// query builder
 			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
 			BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
+			boolBuilder.must().add(QueryBuilders.matchQuery(Constants.Parameters.ID, ""));
 			searchSourceBuilder.query(boolBuilder);
 			System.out.println(searchSourceBuilder);
 			// es call
@@ -1097,4 +1100,34 @@ public class FormsServiceImpl implements FormsService {
 		return null;
 	}
 
+	@Override
+	public List<Map<String, Object>> getAllFormsMetaInfo() {
+		List<Map<String, Object>> finalResponse = new ArrayList<Map<String,Object>>(); 
+		try {
+			// query builder
+			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
+			BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
+			searchSourceBuilder.query(boolBuilder).sort(Constants.TIMESTAMP, SortOrder.DESC);
+			// es call
+			SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+			LOGGER.info("Search Request : " + searchRequest);
+			List<Map<String, Object>> formResponse = formsDao.searchResponse(searchRequest);
+			
+			
+			SearchSourceBuilder searchSourceBuilder2 = new SearchSourceBuilder().size(1000);
+			searchSourceBuilder2.aggregation(AggregationBuilders.terms("FormIdFilter").field("formId").size(100)); 
+			// es call
+			SearchRequest searchRequest2 = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder2);
+			LOGGER.info("Search Request : " + searchRequest2);
+			List<Map<String, Object>> formDataResponse = formsDao.searchResponse(searchRequest2);
+			
+			return finalResponse;
+
+		} catch (Exception e) {
+			LOGGER.error(String.format(Constants.EXCEPTION, "getApplications", e.getMessage()));
+		}
+		return finalResponse;
+	}
+
 }
+	

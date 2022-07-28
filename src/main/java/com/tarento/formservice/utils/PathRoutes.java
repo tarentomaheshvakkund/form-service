@@ -25,6 +25,7 @@ public interface PathRoutes {
 		final String GPS_TAGGING = "/gpsTagging";
 		final String CONSENT_APPLICATION = "/consentApplication";
 		final String GET_ALL_FORM_STATUS = "/getAllFormStatus";
+		final String GET_ALL_FORM_META_INFO= "/getAllFormsMetaInfo";
 		final String SUBMIT_BULK_INSPECTION = "/submitBulkInspection";
 		final String CONSENT_BULK_APPLICATION = "/consentBulkApplication";
 		final String SAVE_PLAIN_FORM = "/v1/savePlainForm";

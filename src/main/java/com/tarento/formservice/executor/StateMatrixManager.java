@@ -35,8 +35,8 @@ public class StateMatrixManager implements ApplicationRunner {
 	 */
 	@Override
 	public void run(ApplicationArguments args) throws Exception {
-		// getAllStates(); 
-		// getAllStateMatrix();
+		getAllStates(); 
+		getAllStateMatrix();
 	}
 
 	/**
