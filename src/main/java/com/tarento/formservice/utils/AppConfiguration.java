@@ -15,10 +15,10 @@ public class AppConfiguration {
 	@Value("${services.esindexer.primary.host}")
 	private String elasticHost;
 	
-	@Value("${services.esindexer.primary.host.name}")
+	@Value("${services.esindexer.host.name}")
 	private String elasticHostName;
 	
-	@Value("${services.esindexer.primary.host.port}")
+	@Value("${services.esindexer.host.port}")
 	private int elasticPort;
 
 	@Value("${services.esindexer.primary.username}")
