@@ -15,6 +15,9 @@ public class AppConfiguration {
 	@Value("${services.esindexer.primary.host}")
 	private String elasticHost;
 	
+	@Value("${services.esindexer.primary.host.name}")
+	private String elasticHostName;
+	
 	@Value("${services.esindexer.primary.host.port}")
 	private int elasticPort;
 
@@ -86,6 +89,14 @@ public class AppConfiguration {
 
 	@Value("${user.routes.getuserdevicetoken}")
 	private String getUserDeviceTokenAPI;
+
+	public String getElasticHostName() {
+		return elasticHostName;
+	}
+
+	public void setElasticHostName(String elasticHostName) {
+		this.elasticHostName = elasticHostName;
+	}
 
 	public String getFcmFileName() {
 		return fcmFileName;
