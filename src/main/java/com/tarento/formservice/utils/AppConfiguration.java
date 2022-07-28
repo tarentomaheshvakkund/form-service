@@ -12,7 +12,7 @@ import lombok.Getter;
 @PropertySource(value = { "/application.properties" })
 public class AppConfiguration {
 
-	@Value("${services.esindexer.primary.host}")
+	@Value("${services.esindexer.host}")
 	private String elasticHost;
 	
 	@Value("${services.esindexer.host.name}")
@@ -21,10 +21,10 @@ public class AppConfiguration {
 	@Value("${services.esindexer.host.port}")
 	private int elasticPort;
 
-	@Value("${services.esindexer.primary.username}")
+	@Value("${services.esindexer.username}")
 	private String elasticUsername;
 
-	@Value("${services.esindexer.primary.password}")
+	@Value("${services.esindexer.password}")
 	private String elasticPassword;
 
 	@Value("${es.fs.forms.index.name}")

@@ -164,10 +164,9 @@ public class FormsServiceImpl implements FormsService {
 		List<Form> formList = new ArrayList<>();
 		SearchRequest searchRequest = buildQueryForGetAllForms(userInfo);
 		MultiSearchResponse response = elasticRepository.executeMultiSearchRequest(searchRequest);
-		SearchResponse searchResponse = response.getResponses()[0].getResponse();
-		JsonNode responseNode = null;
+		JsonNode searchResponse = new ObjectMapper().convertValue(response, JsonNode.class); 
 		if (searchResponse != null) {
-			responseNode = new ObjectMapper().convertValue(searchResponse.getAggregations(), JsonNode.class);
+			JsonNode responseNode = new ObjectMapper().convertValue(searchResponse.findValue("aggregations"), JsonNode.class);
 			JsonNode aggregationNode = responseNode.findValue("UniqueFormId");
 			if (aggregationNode.has("buckets")) {
 				JsonNode buckets = aggregationNode.findValue("buckets");
