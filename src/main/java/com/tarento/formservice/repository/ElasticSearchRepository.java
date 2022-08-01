@@ -92,7 +92,8 @@ public class ElasticSearchRepository {
 	private RestHighLevelClient connectToElasticSearch2() {
 		final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
 		credentialsProvider.setCredentials(AuthScope.ANY,
-				new UsernamePasswordCredentials("elastic", "PuAz@itAqwsaR34bYu"));
+			//	new UsernamePasswordCredentials("elastic", "PuAz@itAqwsaR34bYu")); 
+				new UsernamePasswordCredentials("elastic", "Elastic123")); 
 
 		HttpClientConfigCallback httpClientConfigCallback = new HttpClientConfigCallback() {
 			@Override
@@ -100,9 +101,12 @@ public class ElasticSearchRepository {
 				return httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
 			}
 		};
+		//return new RestHighLevelClient(
+			//	RestClient.builder(new HttpHost("es.rain.idc.tarento.com",443, "http"))
+				//.setHttpClientConfigCallback(httpClientConfigCallback)); 
 		return new RestHighLevelClient(
-				RestClient.builder(new HttpHost("elastic.pulz.app",443, "https"))
-				.setHttpClientConfigCallback(httpClientConfigCallback)); 
+				RestClient.builder(new HttpHost("es.rain.idc.tarento.com"))
+				.setHttpClientConfigCallback(httpClientConfigCallback));
 
 	}
 
@@ -140,7 +144,7 @@ public class ElasticSearchRepository {
 			IndexRequest indexRequest = new IndexRequest().index(indexName).id(id).source(new Gson().toJson(object),
 					XContentType.JSON);
 			LOGGER.info("Index request: " + indexRequest);
-			IndexResponse response = client.index(indexRequest, RequestOptions.DEFAULT);
+			IndexResponse response = client2.index(indexRequest, RequestOptions.DEFAULT);
 			if (!StringUtils.isBlank(response.toString()))
 				LOGGER.info("Response : {}", response);
 		} catch (Exception e) {
@@ -220,7 +224,7 @@ public class ElasticSearchRepository {
 			MultiSearchRequest multiRequest = new MultiSearchRequest();
 			multiRequest.add(searchRequest);
 			LOGGER.info("Search : " + searchRequest);
-			response = client.msearch(multiRequest, RequestOptions.DEFAULT);
+			response = client2.msearch(multiRequest, RequestOptions.DEFAULT);
 		} catch (IOException e) {
 			LOGGER.error(marker, "Encountered an error while connecting : ", e);
 			LOGGER.error(marker, "Error Message to report :{} ", e.getMessage());

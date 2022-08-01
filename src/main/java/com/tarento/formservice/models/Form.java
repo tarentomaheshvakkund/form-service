@@ -21,7 +21,27 @@ public class Form {
 	private Long numberOfRecords;
 	@JsonProperty("secondaryId")
 	private String secondaryId;
+	@JsonProperty("createdDate") 
+	private Long createdDate; 
+	@JsonProperty("formLink") 
+	private String formLink;
 	private String status;
+
+	public Long getCreatedDate() {
+		return createdDate;
+	}
+
+	public void setCreatedDate(Long createdDate) {
+		this.createdDate = createdDate;
+	}
+
+	public String getFormLink() {
+		return formLink;
+	}
+
+	public void setFormLink(String formLink) {
+		this.formLink = formLink;
+	}
 
 	@JsonProperty("secondaryId")
 	public String getSecondaryId() {

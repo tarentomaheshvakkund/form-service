@@ -26,7 +26,6 @@ import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.aggregations.AggregationBuilders;
 import org.elasticsearch.search.aggregations.BucketOrder;
 import org.elasticsearch.search.aggregations.bucket.filter.FilterAggregationBuilder;
-import org.elasticsearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.sort.SortBuilders;
 import org.elasticsearch.search.sort.SortOrder;
@@ -78,7 +77,6 @@ import com.tarento.formservice.utils.CloudStorage;
 import com.tarento.formservice.utils.Constants;
 import com.tarento.formservice.utils.DateUtils;
 import com.tarento.formservice.utils.WorkflowUtil;
-import com.tarento.formservice.utils.NotificationService.NotificationUtil;
 
 @Service(Constants.ServiceRepositories.FORM_SERVICE)
 public class FormsServiceImpl implements FormsService {
@@ -183,6 +181,8 @@ public class FormsServiceImpl implements FormsService {
 										FormDetail.class);
 							} else {
 								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), Form.class);
+								form.setCreatedDate(form.getId());
+								form.setFormLink("https://igot-dev.in/surveys/"+form.getId());
 							}
 							form.setNumberOfRecords((long) randInt(1, 1000));
 							formList.add(form);
@@ -950,9 +950,9 @@ public class FormsServiceImpl implements FormsService {
 
 						// send notification
 						if (action.equals(Constants.WorkflowActions.ASSIGN_INSPECTOR)) {
-							NotificationUtil.SendNotification(updatedAppData, action, userInfo);
+							//NotificationUtil.SendNotification(updatedAppData, action, userInfo);
 						} else {
-							NotificationUtil.SendNotification(applicationData, action, userInfo);
+							//NotificationUtil.SendNotification(applicationData, action, userInfo);
 						}
 					}
 				}
