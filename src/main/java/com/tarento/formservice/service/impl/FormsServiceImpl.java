@@ -180,8 +180,6 @@ public class FormsServiceImpl implements FormsService {
 								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(),
 										FormDetail.class);
 							} else {
-								LOGGER.info("Each Inner Hit : " + gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), Form.class));
-								LOGGER.info("Each inner hit as a string : " + eachInnerHit.findValue("sourceAsMap").toString());
 								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), Form.class);
 								form.setCreatedDate(form.getId());
 								form.setFormLink("https://igot-dev.in/surveys/"+form.getId());
@@ -238,7 +236,7 @@ public class FormsServiceImpl implements FormsService {
 						.subAggregation(AggregationBuilders.topHits("LatestVersion").from(0).size(1)
 								.version(Boolean.FALSE).explain(Boolean.FALSE)
 								.sort(SortBuilders.fieldSort("version").order(SortOrder.DESC))));
-		return new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+		return new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder); 
 	}
 
 	private BoolQueryBuilder roleBasedFormQuery(UserInfo userInfo) {

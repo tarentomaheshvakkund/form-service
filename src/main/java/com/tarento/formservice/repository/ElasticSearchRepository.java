@@ -224,7 +224,7 @@ public class ElasticSearchRepository {
 			MultiSearchRequest multiRequest = new MultiSearchRequest();
 			multiRequest.add(searchRequest);
 			LOGGER.info("Search : " + searchRequest);
-			response = client2.msearch(multiRequest, RequestOptions.DEFAULT);
+			response = client.msearch(multiRequest, RequestOptions.DEFAULT);
 		} catch (IOException e) {
 			LOGGER.error(marker, "Encountered an error while connecting : ", e);
 			LOGGER.error(marker, "Error Message to report :{} ", e.getMessage());
