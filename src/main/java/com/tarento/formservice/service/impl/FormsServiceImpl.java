@@ -111,9 +111,23 @@ public class FormsServiceImpl implements FormsService {
 			newForm.setId(new Date().getTime());
 			newForm.setUpdatedDate(new Date().getTime());
 			newForm.setVersion(1);
+			addAdditionalMandatoryFormFields(newForm);
 			response = formsDao.addForm(newForm);
 		}
 		return (response) ? newForm : null;
+
+	}
+
+	private void addAdditionalMandatoryFormFields(FormDetail newForm) {
+		String jsonContent = "[{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"Course ID and Name\",\"fieldType\":\"textarea\",\"values\":[],\"isRequired\":true,\"order\":99,\"additionalProperties\":{},\"hidden\":true}]";
+		try {
+			List<Field> mandatoryFields = objectMapper.readValue(jsonContent, new TypeReference<List<Field>>() {
+			});
+			newForm.setMandatoryFields(mandatoryFields);
+		} catch (Exception e) {
+			LOGGER.error("Encountered Error : {}", e.getMessage());
+
+		}
 
 	}
 
