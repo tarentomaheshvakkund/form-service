@@ -15,15 +15,13 @@ import lombok.ToString;
 
 @ToString(includeFieldNames = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({ "updatedDate", "fields", "inspectionFields" })
+@JsonPropertyOrder({ "updatedDate", "fields" })
 public class FormDetail extends Form {
 
 	@JsonProperty("updatedDate")
 	private Long updatedDate;
 	@JsonProperty("fields")
 	private List<Field> fields = null;
-	@JsonProperty("fields")
-	private List<Field> inspectionFields = null;
 	@JsonIgnore
 	private Map<String, Object> additionalProperties = new HashMap<String, Object>();
 	private Long updatedBy;
@@ -56,16 +54,6 @@ public class FormDetail extends Form {
 	@JsonAnySetter
 	public void setAdditionalProperty(String name, Object value) {
 		this.additionalProperties.put(name, value);
-	}
-
-	@JsonProperty("inspectionFields")
-	public List<Field> getInspectionFields() {
-		return inspectionFields;
-	}
-
-	@JsonProperty("inspectionFields")
-	public void setInspectionFields(List<Field> inspectionFields) {
-		this.inspectionFields = inspectionFields;
 	}
 
 	public Long getUpdatedBy() {

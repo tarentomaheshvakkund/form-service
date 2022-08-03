@@ -111,23 +111,9 @@ public class FormsServiceImpl implements FormsService {
 			newForm.setId(new Date().getTime());
 			newForm.setUpdatedDate(new Date().getTime());
 			newForm.setVersion(1);
-			addAdditionalMandatoryFormFields(newForm);
 			response = formsDao.addForm(newForm);
 		}
 		return (response) ? newForm : null;
-
-	}
-
-	private void addAdditionalMandatoryFormFields(FormDetail newForm) {
-		String jsonContent = "[{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"heading\",\"fieldType\":\"heading\",\"values\":[{\"heading\":\"Inspection Summary\",\"subHeading\":\"Summary section where inspector is expected to add a detailed statement\",\"additionalProperties\":{}}],\"isRequired\":false,\"order\":1,\"additionalProperties\":{}},{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"Enter the summary of this inspection\",\"fieldType\":\"textarea\",\"values\":[],\"isRequired\":false,\"order\":2,\"additionalProperties\":{}},{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"Terms and Conditions\",\"fieldType\":\"checkbox\",\"values\":[{\"additionalProperties\":{\"value\":\"I accept the terms and conditions laid out by UP SMF\",\"key\":\"accept\"}}],\"isRequired\":false,\"order\":3,\"additionalProperties\":{}}]";
-		try {
-			List<Field> inspectionFields = objectMapper.readValue(jsonContent, new TypeReference<List<Field>>() {
-			});
-			newForm.setInspectionFields(inspectionFields);
-		} catch (Exception e) {
-			LOGGER.error("Encountered Error : {}", e.getMessage());
-
-		}
 
 	}
 
