@@ -34,6 +34,7 @@ import com.tarento.formservice.model.SearchObject;
 import com.tarento.formservice.model.SearchRequestDto;
 import com.tarento.formservice.model.Status;
 import com.tarento.formservice.model.UserInfo;
+import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.service.FormsService;
@@ -103,6 +104,20 @@ public class FormsController {
 			return ResponseGenerator.failureResponse(Constants.ResponseCodes.PROCESS_FAIL);
 		}
 		return ResponseGenerator.failureResponse(validation);
+	}
+	
+	@PostMapping(value = PathRoutes.FormServiceApi.TAG_FORM_TO_COURSE)
+	public String tagFormToCourse(@RequestBody CourseFormDto courseFormDto,
+			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo)
+			throws IOException {
+				return ResponseGenerator.successResponse(courseFormDto);
+	}
+	
+	@PostMapping(value = PathRoutes.FormServiceApi.UNTAG_FORM_TO_COURSE)
+	public String untagFormToCourse(@RequestBody CourseFormDto courseFormDto,
+			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo)
+			throws IOException {
+				return ResponseGenerator.successResponse(courseFormDto);
 	}
 
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_V1)

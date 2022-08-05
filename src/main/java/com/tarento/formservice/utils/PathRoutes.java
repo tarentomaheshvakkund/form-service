@@ -31,6 +31,8 @@ public interface PathRoutes {
 		final String SAVE_PLAIN_FORM = "/v1/savePlainForm";
 		final String GET_ALL_PLAIN_FORMS = "/getAllPlainForms";
 		final String GET_PLAIN_FORM_BY_ID = "/getPlainFormById";
+		final String TAG_FORM_TO_COURSE = "/tagFormToCourse";
+		final String UNTAG_FORM_TO_COURSE = "/untagFormToCourse";
 	}
 
 	public interface JsonFormServiceApi {
