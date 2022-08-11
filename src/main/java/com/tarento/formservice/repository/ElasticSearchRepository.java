@@ -142,7 +142,7 @@ public class ElasticSearchRepository {
 	public Boolean writeDatatoElastic(Object object, String id, String indexName) {
 		try {
 			IndexRequest indexRequest = new IndexRequest().index(indexName).id(id).source(new Gson().toJson(object),
-					XContentType.JSON);
+					XContentType.JSON).type("forms");
 			LOGGER.info("Index request: " + indexRequest);
 			IndexResponse response = client.index(indexRequest, RequestOptions.DEFAULT);
 			if (!StringUtils.isBlank(response.toString()))
