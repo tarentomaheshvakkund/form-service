@@ -28,6 +28,7 @@ import com.tarento.formservice.model.ActivityLogs;
 import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.State;
 import com.tarento.formservice.model.StateMatrix;
+import com.tarento.formservice.model.UserInfo;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.repository.ElasticSearchRepository;
 import com.tarento.formservice.utils.AppConfiguration;
@@ -81,13 +82,21 @@ public class FormsDaoImpl implements FormsDao {
 	public List<Map<String, Object>> searchResponse(SearchRequest searchRequest) {
 		try {
 			List<Map<String, Object>> responseData = new ArrayList<>();
+			Map<String, Object> formMetaInformationMap = new HashMap<>();
 			MultiSearchResponse response = elasticsearchRepo.executeMultiSearchRequest(searchRequest);
 			SearchResponse searchResponse = response.getResponses()[0].getResponse();
 			SearchHit[] hit = searchResponse.getHits().getHits();
+			long userCount = 0; 
 			for (SearchHit hits : hit) {
+				userCount++; 
+				UserInfo user = new UserInfo();
 				Map<String, Object> sourceAsMap = hits.getSourceAsMap();
 				sourceAsMap.put(Constants.APPLICATION_ID, hits.getId());
+				formMetaInformationMap.put("userId" , user.getId()!=null? user.getId() : userCount);
+				formMetaInformationMap.put("user", user);
+				sourceAsMap.put("user", formMetaInformationMap);
 				responseData.add(sourceAsMap);
+ 
 			}
 			return responseData;
 		} catch (Exception e) {

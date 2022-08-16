@@ -136,7 +136,7 @@ public interface Constants {
 	interface ElasticSearchFields {
 		public static final Map<String, String> MAPPING = new HashMap<String, String>() {
 			{
-				put("formId", "id");
+				put("formId", "formId");
 				put("applicationId", "_id");
 				put("status", "status.keyword");
 				put("createdBy", "createdBy.keyword");

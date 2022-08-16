@@ -220,7 +220,7 @@ public class ElasticSearchRepository {
 	 */
 	public MultiSearchResponse executeMultiSearchRequest(SearchRequest searchRequest) {
 		MultiSearchResponse response = null;
-		try {
+		try {	
 			MultiSearchRequest multiRequest = new MultiSearchRequest();
 			multiRequest.add(searchRequest);
 			LOGGER.info("Search : " + searchRequest);

@@ -328,11 +328,6 @@ public class FormsServiceImpl implements FormsService {
 						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
 							boolBuilder.must().add(
 									QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
-							/*
-							 * boolBuilder.must()
-							 * .add(QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key),
-							 * values));
-							 */
 						} else {
 							// In the case where UI tries to send random values which are not configured in
 							// our ES Mapping, the API should send empty set as a response.
@@ -349,11 +344,6 @@ public class FormsServiceImpl implements FormsService {
 						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
 							boolBuilder.mustNot().add(
 									QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
-							/*
-							 * boolBuilder.must()
-							 * .add(QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key),
-							 * values));
-							 */
 						} else {
 							// In the case where UI tries to send random values which are not configured in
 							// our ES Mapping, the API should send empty set as a response.
