@@ -119,7 +119,7 @@ public class FormsServiceImpl implements FormsService {
 	}
 
 	private void addAdditionalMandatoryFormFields(FormDetail newForm) {
-		String jsonContent = "[{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"Course ID and Name\",\"fieldType\":\"textarea\",\"values\":[],\"isRequired\":true,\"order\":99,\"additionalProperties\":{},\"hidden\":true}]";
+		String jsonContent = "[{\"refApi\":\"\",\"logicalGroupCode\":\"\",\"name\":\"Course ID and Name\",\"fieldType\":\"text\",\"values\":[],\"isRequired\":true,\"order\":99,\"additionalProperties\":{},\"hidden\":true}]";
 		try {
 			List<Field> mandatoryFields = objectMapper.readValue(jsonContent, new TypeReference<List<Field>>() {
 			});
