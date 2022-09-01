@@ -184,7 +184,7 @@ public class FormsServiceImpl implements FormsService {
 								form.setCreatedDate(form.getId());
 								form.setFormLink("https://igot-dev.in/surveys/"+form.getId());
 							}
-							form.setNumberOfRecords((long) randInt(1, 1000));
+							form.setNumberOfRecords(0l);
 							formList.add(form);
 						}
 					}
