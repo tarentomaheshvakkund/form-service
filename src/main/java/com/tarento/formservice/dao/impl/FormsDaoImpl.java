@@ -52,7 +52,7 @@ public class FormsDaoImpl implements FormsDao {
 
 	@Override
 	public Boolean updateForm(FormDetail newForm) {
-		return elasticsearchRepo.updateElasticData(newForm, newForm.getId().toString(), appConfig.getFormIndex());
+		return elasticsearchRepo.updateElasticData(newForm, newForm.getId().toString(), appConfig.getFormIndex(), "_doc");
 	}
 
 	@Override
@@ -70,12 +70,12 @@ public class FormsDaoImpl implements FormsDao {
 
 	@Override
 	public Boolean updateFormData(Map<String, Object> jsonMap, String id) {
-		return elasticsearchRepo.updateElasticData(jsonMap, id, appConfig.getFormDataIndex());
+		return elasticsearchRepo.updateElasticData(jsonMap, id, appConfig.getFormDataIndex(), "_doc");
 	}
 
 	@Override
 	public Boolean updateFormData(Object object, String id) {
-		return elasticsearchRepo.updateElasticData(object, id, appConfig.getFormDataIndex());
+		return elasticsearchRepo.updateElasticData(object, id, appConfig.getFormDataIndex(), "_doc");
 	}
 
 	@Override

@@ -98,7 +98,7 @@ public class FormsController {
 				form.setUpdatedBy(userInfo.getId());
 			}
 			Form createdForm = formsService.createForm(form);
-			if (createdForm.getId() != null) {
+			if (createdForm != null && createdForm.getId() != null) {
 				return ResponseGenerator.successResponse(form);
 			}
 			return ResponseGenerator.failureResponse(Constants.ResponseCodes.PROCESS_FAIL);

@@ -155,9 +155,9 @@ public class ElasticSearchRepository {
 	}
 
 	// Update ES Data
-	public Boolean updateElasticData(Object object, String id, String indexName) {
+	public Boolean updateElasticData(Object object, String id, String indexName, String documentType) {
 		try {
-			UpdateRequest updateRequest = new UpdateRequest().index(indexName).id(id).doc(new Gson().toJson(object),
+			UpdateRequest updateRequest = new UpdateRequest().index(indexName).id(id).type(documentType).doc(new Gson().toJson(object),
 					XContentType.JSON);
 			UpdateResponse response = client.update(updateRequest, RequestOptions.DEFAULT);
 			if (!StringUtils.isBlank(response.toString()))

@@ -73,7 +73,6 @@ import com.tarento.formservice.repository.RestService;
 import com.tarento.formservice.service.ActivityService;
 import com.tarento.formservice.service.FormsService;
 import com.tarento.formservice.utils.AppConfiguration;
-import com.tarento.formservice.utils.CloudStorage;
 import com.tarento.formservice.utils.Constants;
 import com.tarento.formservice.utils.DateUtils;
 import com.tarento.formservice.utils.WorkflowUtil;
@@ -643,7 +642,7 @@ public class FormsServiceImpl implements FormsService {
 			FileOutputStream fos = new FileOutputStream(file);
 			fos.write(multipartFile.getBytes());
 			fos.close();
-			Map<String, String> uploadedFile = CloudStorage.uploadFile(folderPath, file);
+			Map<String, String> uploadedFile =  new HashMap<>(); // CloudStorage.uploadFile(folderPath, file);
 			file.delete();
 			return uploadedFile.get(Constants.URL);
 		} catch (Exception e) {
@@ -661,7 +660,7 @@ public class FormsServiceImpl implements FormsService {
 				if (nameList.length > 1) {
 					fileName = nameList[1];
 				}
-				CloudStorage.deleteFile(fileName);
+				// CloudStorage.deleteFile(fileName);
 			}
 			return Boolean.TRUE;
 		} catch (Exception e) {
