@@ -183,7 +183,7 @@ public class FormsServiceImpl implements FormsService {
 								form.setCreatedDate(form.getId());
 								form.setFormLink("https://igot-dev.in/surveys/"+form.getId());
 							}
-							form.setNumberOfRecords(0l);
+							getApplicationsForFormId(form, form.getId());
 							formList.add(form);
 						}
 					}
@@ -192,6 +192,24 @@ public class FormsServiceImpl implements FormsService {
 			LOGGER.info("Form List: {}", gson.toJson(formList));
 		}
 		return formList;
+	}
+	
+	private void getApplicationsForFormId(Form form , Long formId) { 
+		MultiSearchResponse response = elasticRepository.executeMultiSearchRequest(buildQueryForGetApplicationsForFormId(formId));
+		JsonNode searchResponse = new ObjectMapper().convertValue(response, JsonNode.class);
+		if (searchResponse != null) {
+			JsonNode responseNode = new ObjectMapper().convertValue(searchResponse.findValue("aggregations"), JsonNode.class);
+			if(responseNode != null && responseNode.findValue("CountOf") != null) { 
+				JsonNode aggregationNode = responseNode.findValue("CountOf");
+				if(aggregationNode != null && aggregationNode.findValue("docCount") != null) { 
+					Long countOfSurveyFeedbacks = aggregationNode.findValue("docCount").asLong();
+					form.setNumberOfRecords(countOfSurveyFeedbacks);
+				}
+			}
+		}
+		if(form.getNumberOfRecords() == null) { 
+			form.setNumberOfRecords(0l);
+		}
 	}
 
 	public static int randInt(int min, int max) {
@@ -236,6 +254,16 @@ public class FormsServiceImpl implements FormsService {
 								.version(Boolean.FALSE).explain(Boolean.FALSE)
 								.sort(SortBuilders.fieldSort("version").order(SortOrder.DESC))));
 		return new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder); 
+	}
+	
+	private SearchRequest buildQueryForGetApplicationsForFormId(Long formId) {
+		BoolQueryBuilder boolQuery = QueryBuilders.boolQuery();
+		boolQuery.must(QueryBuilders.matchQuery(Constants.FORM_ID, formId));
+		SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(0).query(boolQuery)
+				.aggregation(AggregationBuilders.terms("CountOf").field(Constants.FORM_ID).size(10));
+		SearchRequest sRequest = new SearchRequest(appConfig.getFormDataIndex()).source(searchSourceBuilder);
+		LOGGER.info(sRequest.toString());
+		return sRequest; 
 	}
 
 	private BoolQueryBuilder roleBasedFormQuery(UserInfo userInfo) {
