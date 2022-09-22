@@ -22,6 +22,7 @@ import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.index.query.RangeQueryBuilder;
 import org.elasticsearch.index.query.TermQueryBuilder;
 import org.elasticsearch.index.query.TermsQueryBuilder;
+import org.elasticsearch.index.query.WildcardQueryBuilder;
 import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.aggregations.AggregationBuilders;
 import org.elasticsearch.search.aggregations.BucketOrder;
@@ -1143,6 +1144,63 @@ public class FormsServiceImpl implements FormsService {
 			LOGGER.error(String.format(Constants.EXCEPTION, "getApplications", e.getMessage()));
 		}
 		return finalResponse;
+	}
+
+	@Override
+	public List<Map<String, Object>> searchForms(UserInfo userInfo, SearchRequestDto searchRequestDto) {
+		try {
+			// query builder
+			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
+			BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
+			
+
+			if (searchRequestDto != null) {
+				if (searchRequestDto.getSearchObjects() != null) {
+					for (SearchObject objects : searchRequestDto.getSearchObjects()) {
+						String key = objects.getKey();
+						Object values = objects.getValues();
+						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+							boolBuilder.must(QueryBuilders.wildcardQuery(Constants.ElasticSearchFields.MAPPING.get(key), "*" + values + "*"));
+						} else {
+							// In the case where UI tries to send random values which are not configured in
+							// our ES Mapping, the API should send empty set as a response.
+							// So here, we just query as empty set and we know that we will get empty set as
+							// a response
+							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+						}
+					}
+				}
+				if (searchRequestDto.getExcludeObject() != null) {
+					for (SearchObject objects : searchRequestDto.getExcludeObject()) {
+						String key = objects.getKey();
+						Object values = objects.getValues();
+						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+							boolBuilder.mustNot().add(
+									QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
+						} else {
+							// In the case where UI tries to send random values which are not configured in
+							// our ES Mapping, the API should send empty set as a response.
+							// So here, we just query as empty set and we know that we will get empty set as
+							// a response
+							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+						}
+					}
+				}
+			}
+			searchSourceBuilder.query(boolBuilder);
+			// es call
+			SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+			LOGGER.info("Search Request : " + searchRequest);
+			List<Map<String, Object>> response = formsDao.searchFormResponse(searchRequest);
+			if (searchRequestDto != null && searchRequestDto.getFilterObjects() != null) {
+				return filterSearchResults(response, searchRequestDto.getFilterObjects(), userInfo);
+			}
+			return response;
+
+		} catch (Exception e) {
+			LOGGER.error(String.format(Constants.EXCEPTION, "getApplications", e.getMessage()));
+		}
+		return null;
 	}
 
 }

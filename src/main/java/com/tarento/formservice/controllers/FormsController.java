@@ -60,6 +60,17 @@ public class FormsController {
 	@Autowired
 	private ValidationService validationService;
 
+	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
+	public String searchForms(
+			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
+			@RequestBody SearchRequestDto searchRequestDto) throws JsonProcessingException {
+		UserInfo userInfo = null;
+		if (StringUtils.isNotBlank(xUserInfo)) {
+			userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
+		}
+		return ResponseGenerator.successResponse(formsService.searchForms(userInfo, searchRequestDto));
+	}
+	
 	@GetMapping(value = PathRoutes.FormServiceApi.GET_ALL_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String getAllForms(@RequestParam(required = false) Boolean isDetail,
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo)

@@ -33,6 +33,7 @@ public interface PathRoutes {
 		final String GET_PLAIN_FORM_BY_ID = "/getPlainFormById";
 		final String TAG_FORM_TO_COURSE = "/tagFormToCourse";
 		final String UNTAG_FORM_TO_COURSE = "/untagFormToCourse";
+		final String SEARCH_FORMS = "/searchForms";
 	}
 
 	public interface JsonFormServiceApi {

@@ -137,6 +137,7 @@ public interface Constants {
 		public static final Map<String, String> MAPPING = new HashMap<String, String>() {
 			{
 				put("formId", "formId");
+				put("title", "title.keyword");
 				put("applicationId", "_id");
 				put("status", "status.keyword");
 				put("createdBy", "createdBy.keyword");
