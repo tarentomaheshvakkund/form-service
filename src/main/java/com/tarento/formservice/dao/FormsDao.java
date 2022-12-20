@@ -10,6 +10,7 @@ import com.tarento.formservice.model.ActivityLogs;
 import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.State;
 import com.tarento.formservice.model.StateMatrix;
+import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.FormDetail;
 
 /**
@@ -46,5 +47,9 @@ public interface FormsDao {
 	Boolean updateForm(FormDetail newForm);
 
 	List<Map<String, Object>> searchFormResponse(SearchRequest searchRequest);
+
+	Boolean tagFormToCourse(CourseFormDto courseFormDto);
+
+	Boolean untagFormToCourse(CourseFormDto courseFormDto);
 
 }

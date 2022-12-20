@@ -33,6 +33,9 @@ public class AppConfiguration {
 	@Value("${es.fs.formsdata.index.name}")
 	private String formDataIndex;
 
+	@Value("${es.fs.formstag.index.name}")
+	private String formTagIndex;
+
 	@Value("${cloud_storage_type}")
 	private String provider;
 
@@ -298,4 +301,5 @@ public class AppConfiguration {
 		this.activityLogIndex = activityLogIndex;
 	}
 
+	
 }

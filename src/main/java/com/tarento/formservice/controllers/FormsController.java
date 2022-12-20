@@ -96,6 +96,20 @@ public class FormsController {
 		return ResponseGenerator.successResponse(formsService.getFormById(formId));
 	}
 
+	@GetMapping(value = PathRoutes.FormServiceApi.GET_COURSE_LIST_FOR_SURVEY, produces = MediaType.APPLICATION_JSON_VALUE)
+	public String getCourseListForSurveys(
+			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
+			@RequestParam(value = Constants.SURVEY_ID, required = true) String surveyId) throws JsonProcessingException {
+		Long formId = null;
+		if (surveyId.length() <= 13) {
+			formId = Long.parseLong(surveyId);
+		} else if (surveyId instanceof String) {
+			FormData fData = decodeValue(String.valueOf(surveyId));
+			formId = fData.getId();
+		}
+		return ResponseGenerator.successResponse(formsService.getCoursesBySurveyId(formId));
+	}
+
 	@PostMapping(value = PathRoutes.FormServiceApi.CREATE_FORM)
 	public String createForm(@RequestBody FormDetail form,
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo)
@@ -121,7 +135,7 @@ public class FormsController {
 	public String tagFormToCourse(@RequestBody CourseFormDto courseFormDto,
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo)
 			throws IOException {
-				return ResponseGenerator.successResponse(courseFormDto);
+				return ResponseGenerator.successResponse(formsService.tagFormToCourse(courseFormDto)); 
 	}
 	
 	@PostMapping(value = PathRoutes.FormServiceApi.UNTAG_FORM_TO_COURSE)

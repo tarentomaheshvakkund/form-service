@@ -13,6 +13,8 @@ import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
 import org.elasticsearch.action.bulk.BulkRequest;
 import org.elasticsearch.action.bulk.BulkResponse;
+import org.elasticsearch.action.delete.DeleteRequest;
+import org.elasticsearch.action.delete.DeleteResponse;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.index.IndexResponse;
 import org.elasticsearch.action.search.MultiSearchRequest;
@@ -86,7 +88,7 @@ public class ElasticSearchRepository {
 			}
 		};
 		return new RestHighLevelClient(
-					RestClient.builder(new HttpHost(appConfig.getElasticHostName(), appConfig.getElasticPort())));
+					RestClient.builder(new HttpHost("localhost", 9300)));
 	}
 
 	private RestHighLevelClient connectToElasticSearch2() {
@@ -164,6 +166,19 @@ public class ElasticSearchRepository {
 				LOGGER.info("Updated Response : {}", response.getResult());
 		} catch (Exception e) {
 			LOGGER.error(String.format(Constants.EXCEPTION, "updateElasticData", e.getMessage()));
+			return Boolean.FALSE;
+		}
+		return Boolean.TRUE;
+	}
+
+	public Boolean deleteElasticData(Object object, String id, String indexName, String documentType) {
+		try {
+			DeleteRequest deleteRequest = new DeleteRequest().index(indexName).id(id).type(documentType); 
+			DeleteResponse response = client.delete(deleteRequest, RequestOptions.DEFAULT);
+			if (!StringUtils.isBlank(response.toString()))
+				LOGGER.info("Delete Response : {}", response.getResult());
+		} catch (Exception e) {
+			LOGGER.error(String.format(Constants.EXCEPTION, "deleteElasticData", e.getMessage()));
 			return Boolean.FALSE;
 		}
 		return Boolean.TRUE;

@@ -16,6 +16,7 @@ import com.tarento.formservice.model.SearchRequestDto;
 import com.tarento.formservice.model.State;
 import com.tarento.formservice.model.StateMatrix;
 import com.tarento.formservice.model.UserInfo;
+import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
 
@@ -32,6 +33,8 @@ public interface FormsService {
 	public List<Form> getAllForms(UserInfo userInfo, Boolean isDetail);
 
 	public FormDetail getFormById(Long id);
+
+	public List<CourseFormDto> getCoursesBySurveyId(Long id);
 
 	public Boolean saveFormSubmit(IncomingData incomingData) throws IOException;
 
@@ -78,5 +81,9 @@ public interface FormsService {
 	public void consentBulkApplication(List<Consent> consentList, UserInfo userInfo);
 	
 	public List<Map<String, Object>> getAllFormsMetaInfo();
+
+	public CourseFormDto tagFormToCourse(CourseFormDto courseFormDto) throws IOException;
+
+	public CourseFormDto untagFormToCourse(CourseFormDto courseFormDto) throws IOException;
 
 }

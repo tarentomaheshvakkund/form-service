@@ -29,6 +29,7 @@ import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.State;
 import com.tarento.formservice.model.StateMatrix;
 import com.tarento.formservice.model.UserInfo;
+import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.repository.ElasticSearchRepository;
 import com.tarento.formservice.utils.AppConfiguration;
@@ -236,6 +237,18 @@ public class FormsDaoImpl implements FormsDao {
 	public Boolean addLogs(ActivityLogs activityLogs) {
 		return elasticsearchRepo.writeDatatoElastic(activityLogs,
 				RandomStringUtils.random(15, Boolean.TRUE, Boolean.TRUE), appConfig.getActivityLogIndex());
+	}
+
+	@Override
+	public Boolean tagFormToCourse(CourseFormDto courseFormDto) {
+		return elasticsearchRepo.writeDatatoElastic(courseFormDto,
+			courseFormDto.getTimestamp().toString(), appConfig.getFormTagIndex());
+	}
+
+	@Override
+	public Boolean untagFormToCourse(CourseFormDto courseFormDto) {
+		return elasticsearchRepo.deleteElasticData(courseFormDto,
+		courseFormDto.getTimestamp().toString(), appConfig.getFormTagIndex(),"_doc");
 	}
 
 }

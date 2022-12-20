@@ -34,6 +34,7 @@ public interface PathRoutes {
 		final String TAG_FORM_TO_COURSE = "/tagFormToCourse";
 		final String UNTAG_FORM_TO_COURSE = "/untagFormToCourse";
 		final String SEARCH_FORMS = "/searchForms";
+		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys"; 
 	}
 
 	public interface JsonFormServiceApi {
