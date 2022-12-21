@@ -88,7 +88,7 @@ public class ElasticSearchRepository {
 			}
 		};
 		return new RestHighLevelClient(
-					RestClient.builder(new HttpHost("localhost", 9300)));
+					RestClient.builder(new HttpHost(appConfig.getElasticHostName(), appConfig.getElasticPort())));
 	}
 
 	private RestHighLevelClient connectToElasticSearch2() {
