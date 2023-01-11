@@ -92,6 +92,14 @@ public class AppConfiguration {
 
 	@Value("${user.routes.getuserdevicetoken}")
 	private String getUserDeviceTokenAPI;
+	
+	public String getFormTagIndex() {
+		return formTagIndex;
+	}
+
+	public void setFormTagIndex(String formTagIndex) {
+		this.formTagIndex = formTagIndex;
+	}
 
 	public String getElasticHostName() {
 		return elasticHostName;

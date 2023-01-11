@@ -22,7 +22,6 @@ import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.index.query.RangeQueryBuilder;
 import org.elasticsearch.index.query.TermQueryBuilder;
 import org.elasticsearch.index.query.TermsQueryBuilder;
-import org.elasticsearch.index.query.WildcardQueryBuilder;
 import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.aggregations.AggregationBuilders;
 import org.elasticsearch.search.aggregations.BucketOrder;
@@ -47,6 +46,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.tarento.formservice.dao.FormsDao;
 import com.tarento.formservice.model.AssignApplication;
@@ -269,7 +269,7 @@ public class FormsServiceImpl implements FormsService {
 
 	private SearchRequest buildQueryForGetAllForms(UserInfo userInfo) {
 		SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(0).query(roleBasedFormQuery(userInfo))
-				.aggregation(AggregationBuilders.terms("UniqueFormId").field("id").size(100)
+				.aggregation(AggregationBuilders.terms("UniqueFormId").field("id").size(1000)
 						.order(BucketOrder.key(Boolean.TRUE))
 						.subAggregation(AggregationBuilders.topHits("LatestVersion").from(0).size(1)
 								.version(Boolean.FALSE).explain(Boolean.FALSE)
@@ -656,6 +656,21 @@ public class FormsServiceImpl implements FormsService {
 			LOGGER.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
 		}
 		return indexed;
+	}
+	
+	public IncomingData splittingCourseIdAndName(IncomingData incomingData) {
+		ObjectNode node = new ObjectMapper().convertValue(incomingData.getDataObject(), ObjectNode.class);
+		String courseIdName = node.get("Course ID and Name")!=null ? node.get("Course ID and Name").asText() : ""; 
+		if(StringUtils.isNotBlank(courseIdName)) { 
+			String[] splitIdName = courseIdName.split(",");
+			if(splitIdName.length>1) { 
+				String courseId = splitIdName[0];
+				String courseName = splitIdName[1];
+				node.put("courseId", courseId); 
+				node.put("courseName", courseName);
+			}
+		}
+		return incomingData; 
 	}
 
 	@Override
