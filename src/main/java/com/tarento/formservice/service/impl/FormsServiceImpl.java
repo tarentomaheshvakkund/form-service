@@ -253,17 +253,17 @@ public class FormsServiceImpl implements FormsService {
 
 	@Override
 	public List<CourseFormDto> getCoursesBySurveyId(Long id) {
-		List<CourseFormDto> courseFormDtos = new ArrayList<>(); 
+		List<CourseFormDto> courseFormDtos = new ArrayList<>();
 		SearchRequest searchRequest = buildQueryToGetCoursesBySurveyId(id);
 		MultiSearchResponse response = elasticRepository.executeMultiSearchRequest(searchRequest);
 		SearchResponse searchResponse = response.getResponses()[0].getResponse();
 		if (searchResponse != null) {
 			for (SearchHit hit : searchResponse.getHits()) {
 				CourseFormDto courseFormDto = gson.fromJson(hit.getSourceAsString(), CourseFormDto.class);
-				courseFormDtos.add(courseFormDto); 
+				courseFormDtos.add(courseFormDto);
 			}
 		}
-		
+
 		return courseFormDtos;
 	}
 
@@ -657,20 +657,20 @@ public class FormsServiceImpl implements FormsService {
 		}
 		return indexed;
 	}
-	
+
 	public IncomingData splittingCourseIdAndName(IncomingData incomingData) {
 		ObjectNode node = new ObjectMapper().convertValue(incomingData.getDataObject(), ObjectNode.class);
-		String courseIdName = node.get("Course ID and Name")!=null ? node.get("Course ID and Name").asText() : ""; 
-		if(StringUtils.isNotBlank(courseIdName)) { 
+		String courseIdName = node.get("Course ID and Name") != null ? node.get("Course ID and Name").asText() : "";
+		if (StringUtils.isNotBlank(courseIdName)) {
 			String[] splitIdName = courseIdName.split(",");
-			if(splitIdName.length>1) { 
+			if (splitIdName.length > 1) {
 				String courseId = splitIdName[0];
 				String courseName = splitIdName[1];
-				node.put("courseId", courseId); 
+				node.put("courseId", courseId);
 				node.put("courseName", courseName);
 			}
 		}
-		return incomingData; 
+		return incomingData;
 	}
 
 	@Override
@@ -1249,6 +1249,15 @@ public class FormsServiceImpl implements FormsService {
 		try {
 			if (courseFormDto != null && courseFormDto.getTimestamp() == null) {
 				courseFormDto.setTimestamp(new Date().getTime());
+			}
+			List<CourseFormDto> alreadyTaggedCourses = getCoursesBySurveyId(courseFormDto.getFormId());
+			if (alreadyTaggedCourses != null && !alreadyTaggedCourses.isEmpty()) {
+				for (CourseFormDto eachDtoThatExists : alreadyTaggedCourses) {
+					if (eachDtoThatExists.getFormId().equals(courseFormDto.getFormId()) &&
+							eachDtoThatExists.getCourseId().equals(courseFormDto.getCourseId())) {
+						return eachDtoThatExists;
+					}
+				}
 			}
 			formsDao.tagFormToCourse(courseFormDto);
 		} catch (Exception e) {
