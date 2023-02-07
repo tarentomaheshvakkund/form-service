@@ -1247,7 +1247,9 @@ public class FormsServiceImpl implements FormsService {
 	public CourseFormDto tagFormToCourse(CourseFormDto courseFormDto) throws IOException {
 
 		try {
-
+			if (courseFormDto != null && courseFormDto.getTimestamp() == null) {
+				courseFormDto.setTimestamp(new Date().getTime());
+			}
 			formsDao.tagFormToCourse(courseFormDto);
 		} catch (Exception e) {
 			LOGGER.error(String.format(Constants.EXCEPTION, "tagFormToCourse", e.getMessage()));
