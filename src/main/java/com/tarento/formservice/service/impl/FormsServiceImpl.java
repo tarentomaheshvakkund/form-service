@@ -644,11 +644,13 @@ public class FormsServiceImpl implements FormsService {
 			if (StringUtils.isBlank(incomingData.getApplicationId())) {
 				incomingData.setTimestamp(DateUtils.getCurrentTimestamp());
 				incomingData.setCreatedDate(DateUtils.getYyyyMmDdInUTC());
+				splittingCourseIdAndName(incomingData);
 				indexed = formsDao.addFormData(incomingData);
 				appStatusTrack(indexed, objectMapper.convertValue(incomingData, Map.class), action, userInfo);
 			} else {
 				Map<String, Object> applicationObject = getApplicationById(incomingData.getApplicationId(), userInfo);
 				incomingData.setUpdatedDate(DateUtils.getYyyyMmDdInUTC());
+				splittingCourseIdAndName(incomingData);
 				indexed = formsDao.updateFormData(incomingData, incomingData.getApplicationId());
 				appStatusTrack(indexed, applicationObject, action, userInfo);
 			}
@@ -658,7 +660,7 @@ public class FormsServiceImpl implements FormsService {
 		return indexed;
 	}
 
-	public IncomingData splittingCourseIdAndName(IncomingData incomingData) {
+	public void splittingCourseIdAndName(IncomingData incomingData) {
 		ObjectNode node = new ObjectMapper().convertValue(incomingData.getDataObject(), ObjectNode.class);
 		String courseIdName = node.get("Course ID and Name") != null ? node.get("Course ID and Name").asText() : "";
 		if (StringUtils.isNotBlank(courseIdName)) {
@@ -670,7 +672,7 @@ public class FormsServiceImpl implements FormsService {
 				node.put("courseName", courseName);
 			}
 		}
-		return incomingData;
+		incomingData.setDataObject(new ObjectMapper().convertValue(node, Object.class));
 	}
 
 	@Override
