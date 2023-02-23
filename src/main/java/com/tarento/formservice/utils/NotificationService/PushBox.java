@@ -34,10 +34,10 @@ public class PushBox {
 
 	private void initialize() {
 		try {
-			FirebaseOptions options = new FirebaseOptions.Builder().setCredentials(
+			/* FirebaseOptions options = new FirebaseOptions.Builder().setCredentials(
 					GoogleCredentials.fromStream(new ClassPathResource(appConfig.getFcmFileName()).getInputStream()))
 					.build();
-			FirebaseApp.initializeApp(options);
+			FirebaseApp.initializeApp(options); */
 			LOGGER.info("##PushBoxFox## : Firebase App Initialized");
 		} catch (Exception e) {
 			e.printStackTrace();
