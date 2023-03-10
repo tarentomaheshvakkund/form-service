@@ -663,11 +663,13 @@ public class FormsServiceImpl implements FormsService {
 	public void splittingCourseIdAndName(IncomingData incomingData) {
 		ObjectNode node = new ObjectMapper().convertValue(incomingData.getDataObject(), ObjectNode.class);
 		String courseIdName = node.get("Course ID and Name") != null ? node.get("Course ID and Name").asText() : "";
+		LOGGER.info("Course ID Name Received : " + courseIdName); 
 		if (StringUtils.isNotBlank(courseIdName)) {
 			String[] splitIdName = courseIdName.split(",");
 			if (splitIdName.length > 1) {
 				String courseId = splitIdName[0];
 				String courseName = splitIdName[1];
+				LOGGER.info("After Split : Course ID :: " + courseId + " and Course Name :: " + courseName); 
 				node.put("courseId", courseId);
 				node.put("courseName", courseName);
 			}
