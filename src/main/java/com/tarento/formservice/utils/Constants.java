@@ -148,6 +148,8 @@ public interface Constants {
 				put("inspectionApplicationId", "inspection.applicationId.keyword");
 				put("inspectionAssignedDate", "inspection.assignedDate");
 				put("inspectionUpdatedDate", "inspection.updatedDate");
+				put("courseIds", "dataObject.courseId.keyword");
+				put("id", "id");
 			}
 		};
 	}

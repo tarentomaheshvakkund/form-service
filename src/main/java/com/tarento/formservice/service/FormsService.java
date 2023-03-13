@@ -5,17 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentMap;
 
+import com.tarento.formservice.model.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.tarento.formservice.model.AssignApplication;
-import com.tarento.formservice.model.Consent;
-import com.tarento.formservice.model.IncomingData;
-import com.tarento.formservice.model.KeyValueList;
-import com.tarento.formservice.model.ResponseData;
-import com.tarento.formservice.model.SearchRequestDto;
-import com.tarento.formservice.model.State;
-import com.tarento.formservice.model.StateMatrix;
-import com.tarento.formservice.model.UserInfo;
 import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
@@ -34,6 +26,8 @@ public interface FormsService {
 
 	public FormDetail getFormById(Long id);
 
+
+	List<CollectiveAggregateResponse> getCollectiveAggregationByFormID(UserInfo userInfo, SearchFormsDto searchFormDto);
 	public List<CourseFormDto> getCoursesBySurveyId(Long id);
 
 	public Boolean saveFormSubmit(IncomingData incomingData) throws IOException;

@@ -12,6 +12,7 @@ public interface PathRoutes {
 		final String SAVE_FORM_SUBMIT_BULK = "/saveFormSubmitBulk";
 		final String GET_ALL_APPLICATIONS = "/getAllApplications";
 		final String GET_APPLICATIONS_BY_ID = "/getApplicationsById";
+		final String GET_ALL_FORMS_BY_COURSEIDS ="/getCollectiveAggregation";
 		final String GET_APPLICATIONS_STATUS_COUNT = "/getApplicationsStatusCount";
 		final String FILE_UPLOAD = "/fileUpload";
 		final String DELETE_CLOUD_FILE = "/deleteCloudFile";

@@ -3,16 +3,12 @@ package com.tarento.formservice.service.impl;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
+import java.util.*;
 import java.util.concurrent.ConcurrentMap;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.tarento.formservice.model.*;
 import org.apache.commons.lang3.StringUtils;
 import org.elasticsearch.action.search.MultiSearchResponse;
 import org.elasticsearch.action.search.SearchRequest;
@@ -49,23 +45,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.gson.Gson;
 import com.tarento.formservice.dao.FormsDao;
-import com.tarento.formservice.model.AssignApplication;
-import com.tarento.formservice.model.Assignee;
-import com.tarento.formservice.model.Consent;
-import com.tarento.formservice.model.IncomingData;
-import com.tarento.formservice.model.KeyValue;
-import com.tarento.formservice.model.KeyValueList;
-import com.tarento.formservice.model.ResponseData;
-import com.tarento.formservice.model.Result;
-import com.tarento.formservice.model.Role;
-import com.tarento.formservice.model.Roles;
-import com.tarento.formservice.model.SearchObject;
-import com.tarento.formservice.model.SearchRequestDto;
-import com.tarento.formservice.model.State;
-import com.tarento.formservice.model.StateMatrix;
-import com.tarento.formservice.model.Status;
-import com.tarento.formservice.model.UserInfo;
-import com.tarento.formservice.model.WorkflowDto;
 import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Field;
 import com.tarento.formservice.models.Form;
@@ -85,6 +64,8 @@ public class FormsServiceImpl implements FormsService {
 	public static final Logger LOGGER = LoggerFactory.getLogger(FormsServiceImpl.class);
 
 	Gson gson = new Gson();
+
+	public static HashMap<String,List<QuestionsInfo>> masterDataInfo =new HashMap<>();
 	ObjectMapper objectMapper = new ObjectMapper();
 
 	@Autowired
@@ -453,6 +434,221 @@ public class FormsServiceImpl implements FormsService {
 		}
 		return response;
 	}
+
+	/**************************** Function Detail*****************************
+	 ****** Name : getCollectiveAggregationByFormID
+	 ****** Purpose : This function get the collective aggregation details in particular survey
+	 *****  Input: <UserInfo userInfo, SearchFormsDto searchFormDto>
+	 *****  Output : List<CollectiveAggregateResponse>
+	 ****** Author : Manthan Sharma
+	 ****** Date : 27th Feb 2023
+	 ****** Remarks : N/A
+	 //**************************** END ************************************/
+	@Override
+
+	public List<CollectiveAggregateResponse> getCollectiveAggregationByFormID(UserInfo userInfo, SearchFormsDto searchFormDto) {
+		try {
+			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
+			BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
+			List<QuestionsInfo> FormMasterData = getQuestionsListByFormId(searchFormDto.getFormId());
+			List<CollectiveAggregateResponse> response = new ArrayList<>();
+
+
+			for (QuestionsInfo question : FormMasterData) {
+				String questionType = question.getFieldType().toString();
+				questionType = questionType.substring(1, questionType.length() - 1);
+				if (!questionType.equalsIgnoreCase("textarea")) { // check without text area. except text area do aggregation
+					CollectiveAggregateResponse singleResponse = new CollectiveAggregateResponse();
+
+					TermQueryBuilder statusFilter = QueryBuilders.termQuery(
+							"formId", searchFormDto.getFormId());
+					BoolQueryBuilder filters = QueryBuilders.boolQuery().filter(statusFilter);
+					String questionName = question.getName().toString();
+					questionName = questionName.substring(1, questionName.length() - 1);
+
+					String data = "dataObject." + questionName;
+					if (!(questionType.equalsIgnoreCase("rating"))) {
+						data = data + ".keyword";
+					}
+
+					FilterAggregationBuilder totalPendingAggregationFilter = AggregationBuilders
+							.filter("Collective Aggregate", filters)
+							.subAggregation(AggregationBuilders.terms("Count")
+									.field(data));
+					SearchSourceBuilder totalPendingAggrSourceBuilder = new SearchSourceBuilder().size(0);
+					totalPendingAggrSourceBuilder.aggregation(totalPendingAggregationFilter);
+					SearchRequest totalPendingSearchRequest = new SearchRequest(appConfig.getFormDataIndex())
+							.source(totalPendingAggrSourceBuilder);
+					List<Map<String, Object>> totalPendingResponse = formsDao
+							.searchAggregationResponse(totalPendingSearchRequest, "Collective Aggregate");
+					KeyValueList list = translateResponse(totalPendingResponse);
+
+					ArrayList<String> dataList = new ArrayList<>();
+					if (!questionType.equalsIgnoreCase("rating")) {
+						for (AdditionalProperties properies : question.getValues()) {
+							String keyname = (String) properies.getKey().toString();
+							dataList.add(keyname.substring(1, keyname.length() - 1));
+						}
+					} else {
+						dataList.addAll(Arrays.asList("1", "2", "3", "4", "5"));// we assume rating from 1-5
+					}
+
+					Long AggregationSum= 0L;
+					for (Map<String, Object> key : totalPendingResponse) {// logic to set all aggregation values use for fine percentage in UI
+						for (String keyname : key.keySet()) {
+							AggregationSum=AggregationSum+ (Long) key.get(keyname);
+							dataList.remove(keyname);
+						}
+					}
+
+					if (!dataList.isEmpty()) {//logic to set value 0 if no entry enter by user
+						for (String emptyElement : dataList) {
+							Map<String, Object> emptyValue = new HashMap<>();
+							emptyValue.put(emptyElement, 0);
+							totalPendingResponse.add(emptyValue);
+						}
+					}
+					singleResponse.setKey(questionName);
+					singleResponse.setType(questionType);
+					singleResponse.setResponse(totalPendingResponse);
+					singleResponse.setTotalCount(Math.toIntExact(AggregationSum));
+					response.add(singleResponse);
+				} else {//logic for text area. we set as it response instead of aggregation
+					String key = "courseIds";
+					String questionName = question.getName().toString();
+					CollectiveAggregateResponse singleResponse = new CollectiveAggregateResponse();
+					questionName = questionName.substring(1, questionName.length() - 1);
+					if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+						boolBuilder.must().add(QueryBuilders.existsQuery("dataObject." + questionName));
+						boolBuilder.must().add(
+								QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get("formId"), searchFormDto.getFormId()));
+					} else {
+						// In the case where UI tries to send random values which are not configured in
+						// our ES Mapping, the API should send empty set as a response.
+						// So here, we just query as empty set and we know that we will get empty set as
+						// a response
+						boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+					}
+					SearchSourceBuilder searchSourceBuilderForText = new SearchSourceBuilder().size(1000);
+					searchSourceBuilderForText.query(boolBuilder).sort(Constants.TIMESTAMP, SortOrder.DESC);
+					SearchRequest searchRequestForText = new SearchRequest(appConfig.getFormDataIndex()).source(searchSourceBuilderForText);
+					List<Map<String, Object>> formDataresponse = formsDao.searchResponse(searchRequestForText);
+
+					List<Map<String, Object>> textAreaResponse = new ArrayList<>();
+
+					int responseCounter = 1;
+					for (Map<String, Object> multiQuestionResponse : formDataresponse) {
+						String value = multiQuestionResponse.get("dataObject").toString();
+						value = value.substring(1, value.length() - 1);           //remove curly brackets
+
+						Map<String, Object> eachRecordMap = new HashMap<String, Object>();
+						AdditionalProperties property=new AdditionalProperties();
+						String[] keyValuePairs = value.split(",");
+						for (String pair : keyValuePairs) {
+							String[] entry = pair.split("=");
+							if (entry[0].trim().equalsIgnoreCase(questionName)) {
+								eachRecordMap.put("Response" + responseCounter, entry[1].trim());
+								textAreaResponse.add(eachRecordMap);
+								responseCounter++;
+							}
+						}
+					}
+					singleResponse.setKey(questionName);
+					singleResponse.setType(questionType);
+					singleResponse.setTotalCount(responseCounter - 1);
+					singleResponse.setResponse(textAreaResponse);
+					response.add(singleResponse);
+				}
+			}
+
+			return response;
+		} catch (Exception e) {
+			LOGGER.error(String.format(Constants.EXCEPTION, "getCollectiveAggregationByFormID", e.getMessage()));
+		}
+		return null;
+	}
+
+	/**************************** Function Detail*****************************
+	 ****** Name : getQuestionsListByFormId
+	 ****** Purpose : This function is use to get Master data of Questions in survey on the basis of form ID
+	 *****  Input: <String formId>
+	 *****  Output : List<QuestionsInfo>
+	 ****** Author : Manthan Sharma
+	 ****** Date : 27th Feb 2023
+	 ****** Remarks : We store master data in cache. If data present then send from cache otherwise call ES
+	 //**************************** END ************************************/
+	public List<QuestionsInfo> getQuestionsListByFormId(String formId) throws Exception {
+
+		try {
+			if (!masterDataInfo.containsKey(formId)) {
+				SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
+				BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
+
+				if (formId != null) {
+					String key = "id";
+					if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+						boolBuilder.must().add(
+								QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key), formId));
+					} else {
+						// In the case where UI tries to send random values which are not configured in
+						// our ES Mapping, the API should send empty set as a response.
+						// So here, we just query as empty set and we know that we will get empty set as
+						// a response
+						boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+					}
+				}else {
+					throw new Exception("Mandatory param is missing :: formId");
+				}
+
+				searchSourceBuilder.query(boolBuilder);
+				SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+				List<Map<String, Object>> response = formsDao.searchResponse(searchRequest);
+
+				if(response.size()==0)
+				{
+					throw new Exception("Invalid Survey Id");
+				}
+				ObjectMapper mapper = new ObjectMapper();
+				mapper.enable(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT);
+				JsonNode detailedResponse = mapper.convertValue(response.get(0), JsonNode.class);
+
+				List<QuestionsInfo> questionsInfoList = new ArrayList<>();
+				if (detailedResponse.has("fields")) {
+					JsonNode fields = detailedResponse.findValue("fields");
+
+					for (JsonNode field : fields) {
+						QuestionsInfo Info = new QuestionsInfo();
+						List<AdditionalProperties> additionalPropertiesList = new ArrayList<>();
+
+						Info.setName(field.findValue("name"));
+						Info.setFieldType(field.findValue("fieldType"));
+						Info.setOrder(field.findValue("order"));
+						Info.setAdditionalProperties(Arrays.asList(field.findValue("additionalProperties").toString().split(",")));
+
+						JsonNode valuesData = field.findValue("values");
+						for (JsonNode valueData : valuesData) {
+							AdditionalProperties properties = new AdditionalProperties();
+							properties.setKey(String.valueOf(valueData.findValue("additionalProperties").get("key")));
+							properties.setValue(valueData.findValue("additionalProperties").get("value"));
+							additionalPropertiesList.add(properties);
+						}
+						Info.setValues(additionalPropertiesList);
+						questionsInfoList.add(Info);
+					}
+
+				}
+				masterDataInfo.put(formId, questionsInfoList);
+				return questionsInfoList;
+			} else {
+				return masterDataInfo.get(formId);
+			}
+		} catch (Exception e) {
+			LOGGER.error(String.format(Constants.EXCEPTION, "getQuestionsListByFormId", e.getMessage()));
+			throw new Exception(e.getMessage());
+		}
+//        return null;
+	}
+
 
 	private void setRoleBasedSearchObject(UserInfo userInfo, SearchRequestDto searchRequestDto) {
 		if (userInfo != null && userInfo.getRoles() != null) {

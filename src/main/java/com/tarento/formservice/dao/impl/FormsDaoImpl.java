@@ -15,6 +15,7 @@ import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.aggregations.Aggregation;
 import org.elasticsearch.search.aggregations.Aggregations;
 import org.elasticsearch.search.aggregations.bucket.filter.ParsedFilter;
+import org.elasticsearch.search.aggregations.bucket.terms.ParsedLongTerms;
 import org.elasticsearch.search.aggregations.bucket.terms.ParsedStringTerms;
 import org.elasticsearch.search.aggregations.bucket.terms.Terms;
 import org.slf4j.Logger;
@@ -162,12 +163,40 @@ public class FormsDaoImpl implements FormsDao {
 			SearchResponse searchResponse = response.getResponses()[0].getResponse();
 			Aggregations aggregations = searchResponse.getAggregations();
 			if (!aggregationName.equals("Total Pending")) {
-				ParsedFilter filters = aggregations.get(aggregationName);
-				Aggregations subAggregations = filters.getAggregations();
-				Aggregation value = subAggregations.get("Count");
-				Map<String, Object> eachRecordMap = new HashMap<String, Object>();
-				//eachRecordMap.put(aggregationName, ((Object) value).getValue());
-				responseData.add(eachRecordMap);
+				if (aggregationName.equals("Collective Aggregate"))
+				{
+
+					ParsedFilter filters = aggregations.get(aggregationName);
+					Aggregations subAggregations = filters.getAggregations();
+					Aggregation value = subAggregations.get("Count");
+					if(value.getType().equalsIgnoreCase("lterms"))
+					{
+						ParsedLongTerms subjects= (ParsedLongTerms) value;
+						for (int bucketCount=0; bucketCount<subjects.getBuckets().size();bucketCount++) {
+							String key = (String) subjects.getBuckets().get(bucketCount).getKey().toString();
+							long docCount = (Long)subjects.getBuckets().get(bucketCount).getDocCount();
+							Map<String, Object> eachRecordMap = new HashMap<String, Object>();
+							eachRecordMap.put(key, docCount);
+							responseData.add(eachRecordMap);
+						}
+					}else{
+						ParsedStringTerms subjects= (ParsedStringTerms) value;
+						for (Terms.Bucket bucket : subjects.getBuckets()) {
+							String key = (String) bucket.getKey();
+							long docCount = bucket.getDocCount();
+							Map<String, Object> eachRecordMap = new HashMap<String, Object>();
+							eachRecordMap.put(key, docCount);
+							responseData.add(eachRecordMap);
+						}
+					}
+				}else {
+					ParsedFilter filters = aggregations.get(aggregationName);
+					Aggregations subAggregations = filters.getAggregations();
+					Aggregation value = subAggregations.get("Count");
+					Map<String, Object> eachRecordMap = new HashMap<String, Object>();
+					//eachRecordMap.put(aggregationName, ((Object) value).getValue());
+					responseData.add(eachRecordMap);
+				}
 			} else {
 				ParsedStringTerms subjects = aggregations.get(aggregationName);
 				for (Terms.Bucket bucket : subjects.getBuckets()) {

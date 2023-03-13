@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.tarento.formservice.model.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tomcat.util.codec.binary.Base64;
 import org.slf4j.Logger;
@@ -24,16 +25,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
-import com.tarento.formservice.model.AssignApplication;
-import com.tarento.formservice.model.Consent;
-import com.tarento.formservice.model.FormData;
-import com.tarento.formservice.model.IncomingData;
-import com.tarento.formservice.model.KeyValue;
-import com.tarento.formservice.model.KeyValueList;
-import com.tarento.formservice.model.SearchObject;
-import com.tarento.formservice.model.SearchRequestDto;
-import com.tarento.formservice.model.Status;
-import com.tarento.formservice.model.UserInfo;
 import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
@@ -528,6 +519,32 @@ public class FormsController {
 			return (responseData.isEmpty()) ? ResponseGenerator.successResponse(new HashMap<>())
 					: ResponseGenerator.successResponse(responseData.get(0));
 		}
+		return ResponseGenerator.failureResponse(Constants.ResponseMessages.ERROR_MESSAGE);
+	}
+
+	@PostMapping(value = PathRoutes.FormServiceApi.GET_ALL_FORMS_BY_COURSEIDS, produces = MediaType.APPLICATION_JSON_VALUE)
+	public String getCollectiveAggregation(
+			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
+			@RequestBody SearchFormsDto searchFormDto) throws JsonProcessingException {
+		List<CollectiveAggregateResponse> responseData = new ArrayList<>();
+		UserInfo userInfo = null;
+		if (StringUtils.isNotBlank(xUserInfo)) {
+			userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
+		}
+
+		if (searchFormDto.isCourseSelected() != true) {
+			return ResponseGenerator.successResponse(responseData);
+		}
+
+		try {
+			responseData = formsService.getCollectiveAggregationByFormID(userInfo, searchFormDto);
+			if (responseData != null) {
+				return ResponseGenerator.successResponse(responseData);
+			}
+		} catch (Exception e) {
+			return ResponseGenerator.failureResponse(e.getMessage());
+		}
+
 		return ResponseGenerator.failureResponse(Constants.ResponseMessages.ERROR_MESSAGE);
 	}
 }
