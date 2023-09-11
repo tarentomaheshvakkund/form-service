@@ -162,7 +162,7 @@ public class FormsController {
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
 					} else {
-						incomingData.setUpdatedBy(userInfo.getEmailId());
+						incomingData.setUpdatedBy(userID);
 					}
 				}
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
