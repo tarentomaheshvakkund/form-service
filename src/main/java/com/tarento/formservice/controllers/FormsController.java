@@ -148,6 +148,7 @@ public class FormsController {
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_V1)
 	public String saveFormSubmitv1(
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
+			@RequestHeader(value = "x-authenticated-userid", required = false) String fullUserId,
 			@RequestBody IncomingData incomingData) throws IOException {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
@@ -156,6 +157,7 @@ public class FormsController {
 				validationService.validateApplicationStatus(incomingData);
 				UserInfo userInfo = null;
 				if (StringUtils.isNotBlank(xUserInfo)) {
+					String userID = resolveUserId(fullUserId);
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
@@ -529,5 +531,16 @@ public class FormsController {
 					: ResponseGenerator.successResponse(responseData.get(0));
 		}
 		return ResponseGenerator.failureResponse(Constants.ResponseMessages.ERROR_MESSAGE);
+	}
+	private String resolveUserId(String fullUserId) { 
+		String userId = fullUserId;
+		if (StringUtils.isNotBlank(fullUserId) && fullUserId.contains(":")) {
+			String[] userIdSeries = fullUserId.split(":");
+			logger.info("UserID Series Split : " + userIdSeries);
+			if (userIdSeries.length > 0) {
+				userId = userIdSeries[2];
+			}
+		}
+		return userId; 
 	}
 }
