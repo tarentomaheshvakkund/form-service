@@ -26,6 +26,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.gson.Gson;
 import com.tarento.formservice.model.AssignApplication;
 import com.tarento.formservice.model.Consent;
+import com.tarento.formservice.model.FormCompletionStatus;
 import com.tarento.formservice.model.FormData;
 import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.KeyValue;
@@ -37,6 +38,7 @@ import com.tarento.formservice.model.UserInfo;
 import com.tarento.formservice.models.CourseFormDto;
 import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
+import com.tarento.formservice.producer.FormServiceProducer;
 import com.tarento.formservice.service.FormsService;
 import com.tarento.formservice.utils.Constants;
 import com.tarento.formservice.utils.PathRoutes;
@@ -56,6 +58,9 @@ public class FormsController {
 
 	@Autowired
 	private FormsService formsService;
+	
+	@Autowired
+	private FormServiceProducer formServiceProducer;
 
 	@Autowired
 	private ValidationService validationService;
@@ -152,12 +157,13 @@ public class FormsController {
 			@RequestBody IncomingData incomingData) throws IOException {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
+		String userID = resolveUserId(fullUserId);
 		if (validation.equals(Constants.ResponseCodes.SUCCESS)) {
 			try {
 				validationService.validateApplicationStatus(incomingData);
 				UserInfo userInfo = null;
 				if (StringUtils.isNotBlank(xUserInfo)) {
-					String userID = resolveUserId(fullUserId);
+					
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
@@ -168,6 +174,9 @@ public class FormsController {
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
 								: Status.REVIEW.name())) {
+					//push to kafka as successful consumption
+					formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, 
+							incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
 			} catch (Exception e) {
@@ -175,6 +184,10 @@ public class FormsController {
 				return ResponseGenerator.failureResponse(Constants.ResponseMessages.CHECK_REQUEST_PARAMS);
 			}
 			return ResponseGenerator.failureResponse();
+		}else if(validation.equals(Constants.ResponseMessages.DATA_OBJECT_MISSING)){
+			//form discarded, push to kafka
+			formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, 
+					incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
 		}
 		return ResponseGenerator.failureResponse(validation);
 	}
