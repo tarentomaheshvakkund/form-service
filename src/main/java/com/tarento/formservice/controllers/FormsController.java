@@ -167,7 +167,7 @@ public class FormsController {
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
-					} else {
+					} else if(incomingData.getUpdatedBy()!=null){
 						incomingData.setUpdatedBy(userID);
 					}
 				}
