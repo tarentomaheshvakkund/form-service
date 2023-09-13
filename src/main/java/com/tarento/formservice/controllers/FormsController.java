@@ -163,11 +163,17 @@ public class FormsController {
 				validationService.validateApplicationStatus(incomingData);
 				UserInfo userInfo = null;
 				if (StringUtils.isNotBlank(xUserInfo)) {
-					
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
 					} else if(incomingData.getUpdatedBy()!=null){
+						incomingData.setUpdatedBy(userID);
+					}
+				}
+				if (StringUtils.isNotBlank(userID)) {
+					if (StringUtils.isBlank(incomingData.getApplicationId())) {
+						incomingData.setCreatedBy(userInfo.getEmailId());
+					} else {
 						incomingData.setUpdatedBy(userID);
 					}
 				}
