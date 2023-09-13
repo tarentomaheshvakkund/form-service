@@ -1200,34 +1200,57 @@ public class FormsServiceImpl implements FormsService {
 						String key = objects.getKey();
 						Object values = objects.getValues();
 						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
-							boolBuilder.must(QueryBuilders.wildcardQuery(Constants.ElasticSearchFields.MAPPING.get(key),
-									"*" + values + "*"));
+
+							boolBuilder.must(
+									QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
+
 						} else {
+
 							// In the case where UI tries to send random values which are not configured in
+
 							// our ES Mapping, the API should send empty set as a response.
+
 							// So here, we just query as empty set and we know that we will get empty set as
+
 							// a response
-							//boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
-							boolBuilder.must(QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key),values ));
+
+							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+
+						}
+						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+
+							boolBuilder.must(
+									QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
+
+						} else {
+
+							// In the case where UI tries to send random values which are not configured in
+
+							// our ES Mapping, the API should send empty set as a response.
+
+							// So here, we just query as empty set and we know that we will get empty set as
+
+							// a response
+
+							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+
 						}
 					}
 				}
-				/*if (searchRequestDto.getExcludeObject() != null) {
-					for (SearchObject objects : searchRequestDto.getExcludeObject()) {
-						String key = objects.getKey();
-						Object values = objects.getValues();
-						if (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
-							boolBuilder.mustNot().add(
-									QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get(key), values));
-						} else {
-							// In the case where UI tries to send random values which are not configured in
-							// our ES Mapping, the API should send empty set as a response.
-							// So here, we just query as empty set and we know that we will get empty set as
-							// a response
-							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
-						}
-					}
-				}*/
+				/*
+				 * if (searchRequestDto.getExcludeObject() != null) { for (SearchObject objects
+				 * : searchRequestDto.getExcludeObject()) { String key = objects.getKey();
+				 * Object values = objects.getValues(); if
+				 * (Constants.ElasticSearchFields.MAPPING.containsKey(key)) {
+				 * boolBuilder.mustNot().add(
+				 * QueryBuilders.termsQuery(Constants.ElasticSearchFields.MAPPING.get(key),
+				 * values)); } else { // In the case where UI tries to send random values which
+				 * are not configured in // our ES Mapping, the API should send empty set as a
+				 * response. // So here, we just query as empty set and we know that we will get
+				 * empty set as // a response
+				 * boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET,
+				 * Constants.EMPTY_SET)); } } }
+				 */
 			}
 			searchSourceBuilder.query(boolBuilder);
 			// es call
