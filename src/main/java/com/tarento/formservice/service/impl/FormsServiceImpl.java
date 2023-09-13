@@ -1206,11 +1206,12 @@ public class FormsServiceImpl implements FormsService {
 							// our ES Mapping, the API should send empty set as a response.
 							// So here, we just query as empty set and we know that we will get empty set as
 							// a response
-							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+							//boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
+							boolBuilder.must(QueryBuilders.matchQuery(Constants.ElasticSearchFields.MAPPING.get(key),values ));
 						}
 					}
 				}
-				if (searchRequestDto.getExcludeObject() != null) {
+				/*if (searchRequestDto.getExcludeObject() != null) {
 					for (SearchObject objects : searchRequestDto.getExcludeObject()) {
 						String key = objects.getKey();
 						Object values = objects.getValues();
@@ -1225,7 +1226,7 @@ public class FormsServiceImpl implements FormsService {
 							boolBuilder.must().add(QueryBuilders.matchQuery(Constants.EMPTY_SET, Constants.EMPTY_SET));
 						}
 					}
-				}
+				}*/
 			}
 			searchSourceBuilder.query(boolBuilder);
 			// es call
