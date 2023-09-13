@@ -1191,6 +1191,7 @@ public class FormsServiceImpl implements FormsService {
 		try {
 			// query builder
 			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder().size(1000);
+
 			BoolQueryBuilder boolBuilder = QueryBuilders.boolQuery();
 
 			if (searchRequestDto != null) {
@@ -1230,7 +1231,8 @@ public class FormsServiceImpl implements FormsService {
 			}
 			searchSourceBuilder.query(boolBuilder);
 			// es call
-			SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+
+			SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndex()).source(searchSourceBuilder);
 			LOGGER.info("Search Request : " + searchRequest);
 			List<Map<String, Object>> response = formsDao.searchFormResponse(searchRequest);
 			if (searchRequestDto != null && searchRequestDto.getFilterObjects() != null) {
