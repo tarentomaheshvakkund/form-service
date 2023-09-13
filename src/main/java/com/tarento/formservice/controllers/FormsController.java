@@ -158,6 +158,7 @@ public class FormsController {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
+		logger.info("User ID fetched : " + userID); 
 		if (validation.equals(Constants.ResponseCodes.SUCCESS)) {
 			try {
 				validationService.validateApplicationStatus(incomingData);
@@ -170,10 +171,8 @@ public class FormsController {
 						incomingData.setUpdatedBy(userID);
 					}
 				}
-				if (StringUtils.isNotBlank(userID)) {
-						incomingData.setCreatedBy(userID);
-						incomingData.setUpdatedBy(userID);
-				}
+				incomingData.setCreatedBy(userID);
+				incomingData.setUpdatedBy(userID);
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
 								: Status.REVIEW.name())) {
