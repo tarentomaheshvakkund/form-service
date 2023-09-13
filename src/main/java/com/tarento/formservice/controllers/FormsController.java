@@ -171,11 +171,8 @@ public class FormsController {
 					}
 				}
 				if (StringUtils.isNotBlank(userID)) {
-					if (StringUtils.isBlank(incomingData.getApplicationId())) {
-						incomingData.setCreatedBy(userInfo.getEmailId());
-					} else {
+						incomingData.setCreatedBy(userID);
 						incomingData.setUpdatedBy(userID);
-					}
 				}
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
