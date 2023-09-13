@@ -33,6 +33,9 @@ public class IncomingData {
 	private String reviewedDate;
 	private String inspectionDate;
 	private String inspectionCompletedDate;
+	private Object user;
+	
+	
 	public Long getId() {
 		return id;
 	}
