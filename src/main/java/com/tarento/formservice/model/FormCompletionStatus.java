@@ -2,16 +2,28 @@ package com.tarento.formservice.model;
 
 public class FormCompletionStatus {
 	private String status;
-	private IncomingData formData;
+	private Object dataObject;
 	private String userID;
+	private Long formID;
 	
-	public FormCompletionStatus(String status, IncomingData formData, String userID) {
+	
+	
+	public FormCompletionStatus(String status, Object dataObject, String userID, Long formID) {
 		super();
 		this.status = status;
-		this.formData = formData;
+		this.dataObject = dataObject;
 		this.userID = userID;
+		this.formID = formID;
 	}
-	
+
+	public Long getFormID() {
+		return formID;
+	}
+
+	public void setFormID(Long formID) {
+		this.formID = formID;
+	}
+
 	public FormCompletionStatus() {
 		super();
 	}
@@ -22,12 +34,14 @@ public class FormCompletionStatus {
 	public void setStatus(String status) {
 		this.status = status;
 	}
-	public IncomingData getFormData() {
-		return formData;
+	public Object getDataObject() {
+		return dataObject;
 	}
-	public void setFormData(IncomingData formData) {
-		this.formData = formData;
+
+	public void setDataObject(Object dataObject) {
+		this.dataObject = dataObject;
 	}
+
 	public String getUserID() {
 		return userID;
 	}
