@@ -158,7 +158,7 @@ public class FormsController {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
-		logger.info("User ID fetched : " + userID); 
+		logger.info("User ID fetched : " + userID);
 		if (validation.equals(Constants.ResponseCodes.SUCCESS)) {
 			try {
 				validationService.validateApplicationStatus(incomingData);
@@ -167,7 +167,7 @@ public class FormsController {
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
-					} else if(incomingData.getUpdatedBy()!=null){
+					} else if (incomingData.getUpdatedBy() != null) {
 						incomingData.setUpdatedBy(userID);
 					}
 				}
@@ -176,9 +176,14 @@ public class FormsController {
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
 								: Status.REVIEW.name())) {
-					//push to kafka as successful consumption
-					//formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, 
-					//		incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
+					// push to kafka as successful consumption
+					try {
+						formServiceProducer.pushToPipeline(
+								new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, incomingData, userID),
+								Constants.SURVEY_KAFKA_TOPIC, null);
+					} catch (Exception e) {
+						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
+					}
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
 			} catch (Exception e) {
@@ -186,10 +191,16 @@ public class FormsController {
 				return ResponseGenerator.failureResponse(Constants.ResponseMessages.CHECK_REQUEST_PARAMS);
 			}
 			return ResponseGenerator.failureResponse();
-		}else if(validation.equals(Constants.ResponseMessages.DATA_OBJECT_MISSING)){
-			//form discarded, push to kafka
-			//formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, 
-			//		incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
+		} else if (validation.equals(Constants.ResponseMessages.DATA_OBJECT_MISSING)) {
+			// form discarded, push to kafka
+
+			try {
+				formServiceProducer.pushToPipeline(
+						new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, incomingData, userID),
+						Constants.SURVEY_KAFKA_TOPIC, null);
+			} catch (Exception e) {
+				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
+			}
 		}
 		return ResponseGenerator.failureResponse(validation);
 	}
