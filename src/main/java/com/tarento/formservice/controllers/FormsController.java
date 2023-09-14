@@ -183,6 +183,7 @@ public class FormsController {
 								Constants.SURVEY_KAFKA_TOPIC, null);
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
+						System.out.println(e.toString());
 					}
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
