@@ -177,8 +177,8 @@ public class FormsController {
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
 								: Status.REVIEW.name())) {
 					//push to kafka as successful consumption
-					formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, 
-							incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
+					//formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, 
+					//		incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
 			} catch (Exception e) {
@@ -188,8 +188,8 @@ public class FormsController {
 			return ResponseGenerator.failureResponse();
 		}else if(validation.equals(Constants.ResponseMessages.DATA_OBJECT_MISSING)){
 			//form discarded, push to kafka
-			formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, 
-					incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
+			//formServiceProducer.pushToPipeline(new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, 
+			//		incomingData, userID), Constants.SURVEY_KAFKA_TOPIC, null);
 		}
 		return ResponseGenerator.failureResponse(validation);
 	}
