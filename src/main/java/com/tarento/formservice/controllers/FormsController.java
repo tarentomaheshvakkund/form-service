@@ -183,7 +183,7 @@ public class FormsController {
 								Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
-						System.out.println(e.getStackTrace());
+						System.out.println(e.getStackTrace().toString());
 					}
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
@@ -200,7 +200,7 @@ public class FormsController {
 						new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, incomingData, userID),
 						Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 			} catch (Exception e) {
-				System.out.println(e.getStackTrace());
+				System.out.println(e.getStackTrace().toString());
 				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
 			}
 		}
