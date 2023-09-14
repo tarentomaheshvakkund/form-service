@@ -18,7 +18,8 @@ public class FormServiceProducer {
 		LOGGER.info("Kafka Object : {}", object);
 		LOGGER.info("Kafka Topic : {}", topic);
 		LOGGER.info("Kafka Key : {}", key);
-		kafkaTemplate.send(topic, key, object);
+		kafkaTemplate.send(topic, key, object.toString());
+		//kafkaTemplate.send(topic, key, object);
 	}
 
 }
