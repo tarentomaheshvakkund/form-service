@@ -180,7 +180,7 @@ public class FormsController {
 					try {
 						formServiceProducer.pushToPipeline(
 								new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, incomingData, userID),
-								Constants.SURVEY_KAFKA_TOPIC, null);
+								Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
 						System.out.println(e.getStackTrace());
@@ -198,7 +198,7 @@ public class FormsController {
 			try {
 				formServiceProducer.pushToPipeline(
 						new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, incomingData, userID),
-						Constants.SURVEY_KAFKA_TOPIC, null);
+						Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 			} catch (Exception e) {
 				System.out.println(e.getStackTrace());
 				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
