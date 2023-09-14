@@ -227,6 +227,7 @@ public class FormsServiceImpl implements FormsService {
 		FormDetail form = new FormDetail();
 		SearchRequest searchRequest = buildQueryForGetQueryById(id);
 		MultiSearchResponse response = elasticRepository.executeMultiSearchRequest(searchRequest);
+		LOGGER.info(response.getResponses().toString());
 		if(response.getResponses().length<1) {
 			return form;
 		}
