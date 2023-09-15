@@ -12,13 +12,13 @@ public class FormServiceProducer {
 	public static final Logger LOGGER = LoggerFactory.getLogger(FormServiceProducer.class);
 
 	@Autowired
-	private KafkaTemplate<String, String> kafkaTemplate;
+	private KafkaTemplate<String, Object> kafkaTemplate;
 
 	public void pushToPipeline(Object object, String topic, String key) {
 		LOGGER.info("Kafka Object : {}", object);
 		LOGGER.info("Kafka Topic : {}", topic);
 		LOGGER.info("Kafka Key : {}", key);
-		kafkaTemplate.send(topic, key, object.toString());
+		kafkaTemplate.send(topic, key, object);
 	}
 
 }
