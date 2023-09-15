@@ -92,6 +92,8 @@ public interface Constants {
 		static final String APPLICATION_ID_MISSING = "Application id is missing";
 		static final String COMMENTS_MISSING = "Review comments is missing";
 		static final String INSPECTOR_SUMMARY_MISSING = "Inspector Summary is missing";
+		static final String SURVEY_REJECTED = "Rejected";
+		static final String SURVEY_SUBMITTED = "Submitted";
 	}
 
 	static final String HTTP = "https://";

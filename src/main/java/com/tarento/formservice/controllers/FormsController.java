@@ -179,8 +179,8 @@ public class FormsController {
 					// push to kafka as successful consumption
 					try {
 						formServiceProducer.pushToPipeline(
-							//	new FormCompletionStatus(Constants.ResponseCodes.SUCCESS, incomingData.getDataObject(), userID, incomingData.getFormId()),
-								incomingData.getDataObject().toString(),
+								new FormCompletionStatus(Constants.ResponseMessages.SURVEY_SUBMITTED,
+										incomingData.getDataObject().toString(), userID, incomingData.getFormId()),
 								Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
@@ -198,7 +198,8 @@ public class FormsController {
 
 			try {
 				formServiceProducer.pushToPipeline(
-						new FormCompletionStatus(Constants.ResponseMessages.DATA_OBJECT_MISSING, incomingData.getDataObject(), userID, incomingData.getFormId()),
+						new FormCompletionStatus(Constants.ResponseMessages.SURVEY_REJECTED,
+								Constants.ResponseMessages.SURVEY_REJECTED, userID, incomingData.getFormId()),
 						Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 			} catch (Exception e) {
 				e.printStackTrace(System.out);

@@ -2,13 +2,13 @@ package com.tarento.formservice.model;
 
 public class FormCompletionStatus {
 	private String status;
-	private Object dataObject;
+	private String dataObject;
 	private String userID;
 	private Long formID;
 	
 	
 	
-	public FormCompletionStatus(String status, Object dataObject, String userID, Long formID) {
+	public FormCompletionStatus(String status, String dataObject, String userID, Long formID) {
 		super();
 		this.status = status;
 		this.dataObject = dataObject;
@@ -34,11 +34,11 @@ public class FormCompletionStatus {
 	public void setStatus(String status) {
 		this.status = status;
 	}
-	public Object getDataObject() {
+	public String getDataObject() {
 		return dataObject;
 	}
 
-	public void setDataObject(Object dataObject) {
+	public void setDataObject(String dataObject) {
 		this.dataObject = dataObject;
 	}
 
@@ -47,5 +47,11 @@ public class FormCompletionStatus {
 	}
 	public void setUserID(String userID) {
 		this.userID = userID;
+	}
+
+	@Override
+	public String toString() {
+		return "{\"status\":\"" + status + "\", \"dataObject\":\"" + dataObject + "\", \"userID\":\"" + userID
+				+ "\", \"formID\":\"" + formID + "\"}";
 	}
 }
