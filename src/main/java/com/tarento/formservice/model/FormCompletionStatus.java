@@ -49,9 +49,5 @@ public class FormCompletionStatus {
 		this.userID = userID;
 	}
 
-	@Override
-	public String toString() {
-		return "{\"status\":\"" + status + "\", \"dataObject\":\"" + dataObject + "\", \"userID\":\"" + userID
-				+ "\", \"formID\":\"" + formID + "\"}";
-	}
+	
 }
