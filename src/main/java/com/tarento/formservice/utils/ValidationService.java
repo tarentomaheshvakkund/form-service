@@ -61,7 +61,7 @@ public class ValidationService {
 		if (incomingData.getFormId() == null) {
 			return Constants.ResponseMessages.FORM_ID_MISSING;
 		}
-		if (incomingData.getDataObject() == null) {
+		if (incomingData.dataObjectMissingOrEmpty()) {
 			return Constants.ResponseMessages.DATA_OBJECT_MISSING;
 		} else {
 			if (incomingData.getDataObject() instanceof Map) {

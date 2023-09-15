@@ -175,5 +175,10 @@ public class IncomingData {
 		this.inspectionCompletedDate = inspectionCompletedDate;
 	}
 
-	
+	public boolean dataObjectMissingOrEmpty() {
+		if(this.dataObject == null || this.dataObject.toString().isEmpty() || this.dataObject.toString().equals("{}")){
+			return true;
+		}
+		return false;
+	}
 }
