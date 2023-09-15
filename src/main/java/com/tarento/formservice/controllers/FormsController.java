@@ -205,6 +205,7 @@ public class FormsController {
 				e.printStackTrace(System.out);
 				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
 			}
+			return ResponseGenerator.successResponse(validation);
 		}
 		return ResponseGenerator.failureResponse(validation);
 	}
