@@ -5,18 +5,29 @@ public class FormCompletionStatus {
 	private Integer rating;
 	private Long timestamp;
 	private Boolean submitted;
+	private String activityDesc;
+	private Long activityID;
+	private String originPlatform;
 	
 	public FormCompletionStatus() {
 		super();
 	}
 	
-	public FormCompletionStatus(String userID, Integer rating, Long timestamp, Boolean submitted) {
+	
+
+	public FormCompletionStatus(String userID, Integer rating, Long timestamp, Boolean submitted, String activityDesc,
+			Long activityID, String originPlatform) {
 		super();
 		this.userID = userID;
 		this.rating = rating;
 		this.timestamp = timestamp;
 		this.submitted = submitted;
+		this.activityDesc = activityDesc;
+		this.activityID = activityID;
+		this.originPlatform = originPlatform;
 	}
+
+
 
 	public String getUserID() {
 		return userID;
@@ -43,6 +54,30 @@ public class FormCompletionStatus {
 
 	public void setSubmitted(Boolean submitted) {
 		this.submitted = submitted;
+	}
+
+	public String getActivityDesc() {
+		return activityDesc;
+	}
+
+	public void setActivityDesc(String activityDesc) {
+		this.activityDesc = activityDesc;
+	}
+
+	public Long getActivityID() {
+		return activityID;
+	}
+
+	public void setActivityID(Long activityID) {
+		this.activityID = activityID;
+	}
+
+	public String getOriginPlatform() {
+		return originPlatform;
+	}
+
+	public void setOriginPlatform(String originPlatform) {
+		this.originPlatform = originPlatform;
 	}
 	
 }

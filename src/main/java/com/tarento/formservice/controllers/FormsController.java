@@ -11,6 +11,7 @@ import org.apache.tomcat.util.codec.binary.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,6 +67,10 @@ public class FormsController {
 	@Autowired
 	private ValidationService validationService;
 
+	@Value("${nps.form.id}")
+    private Long npsID; 
+	
+	
 	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String searchForms(
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
@@ -179,11 +184,13 @@ public class FormsController {
 								: Status.REVIEW.name())) {
 					// push to kafka as successful consumption
 					try {
-						
-						formServiceProducer.pushToPipeline(
-								new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()), 
-										incomingData.getTimestamp(), true),
-								Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+						if (npsID.equals(incomingData.getFormId())) {
+							formServiceProducer.pushToPipeline(
+									new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()),
+											incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
+											incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+									Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+						}
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
 						e.printStackTrace(System.out);
@@ -199,10 +206,13 @@ public class FormsController {
 			// form discarded, push to kafka
 
 			try {
-				formServiceProducer.pushToPipeline(
-						new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()), 
-								incomingData.getTimestamp(), false),
-						Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+				if (npsID.equals(incomingData.getFormId())) {
+					formServiceProducer.pushToPipeline(
+							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()),
+									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
+									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+				}
 			} catch (Exception e) {
 				e.printStackTrace(System.out);
 				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
