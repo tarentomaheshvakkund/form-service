@@ -23,7 +23,7 @@ public class NPSUtil {
 		while(formParams.hasNext()) {
 			String parameter = formParams.next();
 			logger.info(parameter);
-			if(parameter.toLowerCase().contains("dataObject")) {
+			if(parameter.toLowerCase().contains("dataobject")) {
 				String formData = jObj.getString(parameter);
 				logger.info(formData);
 				JSONObject surveyData = new JSONObject(formData);
