@@ -2,7 +2,7 @@ package com.tarento.formservice.model;
 
 public class FormCompletionStatus {
 	private String userID;
-	private String rating;
+	private Integer rating;
 	private Long timestamp;
 	private Boolean submitted;
 	
@@ -10,7 +10,7 @@ public class FormCompletionStatus {
 		super();
 	}
 	
-	public FormCompletionStatus(String userID, String rating, Long timestamp, Boolean submitted) {
+	public FormCompletionStatus(String userID, Integer rating, Long timestamp, Boolean submitted) {
 		super();
 		this.userID = userID;
 		this.rating = rating;
@@ -24,10 +24,10 @@ public class FormCompletionStatus {
 	public void setUserID(String userID) {
 		this.userID = userID;
 	}
-	public String getRating() {
+	public Integer getRating() {
 		return rating;
 	}
-	public void setRating(String rating) {
+	public void setRating(Integer rating) {
 		this.rating = rating;
 	}
 	public Long getTimestamp() {

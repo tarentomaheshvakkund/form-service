@@ -17,7 +17,7 @@ public class NPSUtil {
 	public Gson gson;
 
 	// a util class to handle specific NPS surveys
-	public static String getRating(Object formObj) {
+	public static Integer getRating(Object formObj) {
 		String formJson = new Gson().toJson(formObj);
 		JSONObject jObj = new JSONObject(formJson);
 		Iterator<String> formParams = jObj.keys();
@@ -31,9 +31,9 @@ public class NPSUtil {
 					Iterator<String> surveyKeys = surveyData.keys();
 					while (surveyKeys.hasNext()) {
 						String possibleRating = surveyKeys.next();
-						logger.info(possibleRating);
+						logger.info(possibleRating + ":" + surveyData.getInt(possibleRating));
 						if (parameter.toLowerCase().contains("rate")) {
-							return surveyData.getString(possibleRating);
+							return surveyData.getInt(possibleRating);
 						}
 					}
 				}
