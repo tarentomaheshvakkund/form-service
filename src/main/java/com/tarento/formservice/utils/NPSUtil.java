@@ -15,28 +15,33 @@ public class NPSUtil {
 	public static final Logger logger = LoggerFactory.getLogger(NPSUtil.class);
 	@Autowired
 	public Gson gson;
-	//a util class to handle specific NPS surveys
+
+	// a util class to handle specific NPS surveys
 	public static String getRating(Object formObj) {
 		String formJson = new Gson().toJson(formObj);
 		JSONObject jObj = new JSONObject(formJson);
 		Iterator<String> formParams = jObj.keys();
-		while(formParams.hasNext()) {
-			String parameter = formParams.next();
-			logger.info(parameter);
-			if(parameter.toLowerCase().contains("dataobject")) {
-				JSONObject surveyData = jObj.getJSONObject(parameter);
-				logger.info(surveyData.toString());
-				Iterator<String> surveyKeys = surveyData.keys();
-				while(surveyKeys.hasNext()) {
-					String possibleRating = formParams.next();
-					logger.info(possibleRating);
-					if(parameter.toLowerCase().contains("rate")) {
-						return surveyData.getString(possibleRating);
+		try {
+			while (formParams.hasNext()) {
+				String parameter = formParams.next();
+				logger.info(parameter);
+				if (parameter.toLowerCase().contains("dataobject")) {
+					JSONObject surveyData = jObj.getJSONObject(parameter);
+					logger.info(surveyData.toString());
+					Iterator<String> surveyKeys = surveyData.keys();
+					while (surveyKeys.hasNext()) {
+						String possibleRating = surveyKeys.next();
+						logger.info(possibleRating);
+						if (parameter.toLowerCase().contains("rate")) {
+							return surveyData.getString(possibleRating);
+						}
 					}
 				}
 			}
+		} catch (Exception e) {
+			logger.error(e.getMessage());
 		}
 		return null;
 	}
-	
+
 }
