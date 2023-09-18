@@ -1,45 +1,21 @@
 package com.tarento.formservice.model;
 
 public class FormCompletionStatus {
-	private String status;
-	private String dataObject;
 	private String userID;
-	private Long formID;
+	private String rating;
+	private Long timestamp;
+	private Boolean submitted;
 	
-	
-	
-	public FormCompletionStatus(String status, String dataObject, String userID, Long formID) {
-		super();
-		this.status = status;
-		this.dataObject = dataObject;
-		this.userID = userID;
-		this.formID = formID;
-	}
-
-	public Long getFormID() {
-		return formID;
-	}
-
-	public void setFormID(Long formID) {
-		this.formID = formID;
-	}
-
 	public FormCompletionStatus() {
 		super();
 	}
-
-	public String getStatus() {
-		return status;
-	}
-	public void setStatus(String status) {
-		this.status = status;
-	}
-	public String getDataObject() {
-		return dataObject;
-	}
-
-	public void setDataObject(String dataObject) {
-		this.dataObject = dataObject;
+	
+	public FormCompletionStatus(String userID, String rating, Long timestamp, Boolean submitted) {
+		super();
+		this.userID = userID;
+		this.rating = rating;
+		this.timestamp = timestamp;
+		this.submitted = submitted;
 	}
 
 	public String getUserID() {
@@ -48,6 +24,25 @@ public class FormCompletionStatus {
 	public void setUserID(String userID) {
 		this.userID = userID;
 	}
+	public String getRating() {
+		return rating;
+	}
+	public void setRating(String rating) {
+		this.rating = rating;
+	}
+	public Long getTimestamp() {
+		return timestamp;
+	}
+	public void setTimestamp(Long timestamp) {
+		this.timestamp = timestamp;
+	}
 
+	public Boolean getSubmitted() {
+		return submitted;
+	}
+
+	public void setSubmitted(Boolean submitted) {
+		this.submitted = submitted;
+	}
 	
 }

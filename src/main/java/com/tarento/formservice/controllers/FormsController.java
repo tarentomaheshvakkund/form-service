@@ -41,6 +41,7 @@ import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.producer.FormServiceProducer;
 import com.tarento.formservice.service.FormsService;
 import com.tarento.formservice.utils.Constants;
+import com.tarento.formservice.utils.NPSUtil;
 import com.tarento.formservice.utils.PathRoutes;
 import com.tarento.formservice.utils.ResponseGenerator;
 import com.tarento.formservice.utils.ValidationService;
@@ -178,9 +179,10 @@ public class FormsController {
 								: Status.REVIEW.name())) {
 					// push to kafka as successful consumption
 					try {
+						
 						formServiceProducer.pushToPipeline(
-								new FormCompletionStatus(Constants.ResponseMessages.SURVEY_SUBMITTED,
-										incomingData.getDataObject().toString(), userID, incomingData.getFormId()),
+								new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()), 
+										incomingData.getTimestamp(), true),
 								Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
@@ -198,8 +200,8 @@ public class FormsController {
 
 			try {
 				formServiceProducer.pushToPipeline(
-						new FormCompletionStatus(Constants.ResponseMessages.SURVEY_REJECTED,
-								Constants.ResponseMessages.SURVEY_REJECTED, userID, incomingData.getFormId()),
+						new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()), 
+								incomingData.getTimestamp(), false),
 						Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 			} catch (Exception e) {
 				e.printStackTrace(System.out);
