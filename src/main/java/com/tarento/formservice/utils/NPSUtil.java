@@ -24,9 +24,8 @@ public class NPSUtil {
 			String parameter = formParams.next();
 			logger.info(parameter);
 			if(parameter.toLowerCase().contains("dataobject")) {
-				String formData = jObj.getString(parameter);
-				logger.info(formData);
-				JSONObject surveyData = new JSONObject(formData);
+				JSONObject surveyData = jObj.getJSONObject(parameter);
+				logger.info(surveyData.toString());
 				Iterator<String> surveyKeys = surveyData.keys();
 				while(surveyKeys.hasNext()) {
 					String possibleRating = formParams.next();
