@@ -31,8 +31,9 @@ public class NPSUtil {
 					Iterator<String> surveyKeys = surveyData.keys();
 					while (surveyKeys.hasNext()) {
 						String possibleRating = surveyKeys.next();
-						logger.info(possibleRating + ":" + surveyData.getInt(possibleRating));
-						if (parameter.toLowerCase().contains("rate")) {
+						logger.info(possibleRating);
+						if (possibleRating.toLowerCase().contains("rate")) {
+							logger.info("extracting rating : " +surveyData.getInt(possibleRating)); 
 							return surveyData.getInt(possibleRating);
 						}
 					}
