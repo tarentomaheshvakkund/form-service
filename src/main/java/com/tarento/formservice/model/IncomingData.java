@@ -2,12 +2,19 @@ package com.tarento.formservice.model;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.tarento.formservice.controllers.FormsController;
+
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
 public class IncomingData {
+	
+	public static final Logger logger = LoggerFactory.getLogger(IncomingData.class);
 
 	private Long id;
 	private Long formId;
@@ -176,6 +183,10 @@ public class IncomingData {
 	}
 
 	public boolean dataObjectMissingOrEmpty() {
+		System.out.println(this.dataObject.toString());
+		System.out.println(this.dataObject == null);
+		System.out.println(this.dataObject.toString().isEmpty());
+		System.out.println(this.dataObject.toString().equals("{}"));
 		if(this.dataObject == null || this.dataObject.toString().isEmpty() || this.dataObject.toString().equals("{}")){
 			return true;
 		}
