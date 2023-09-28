@@ -184,6 +184,8 @@ public class FormsController {
 								: Status.REVIEW.name())) {
 					// push to kafka as successful consumption
 					try {
+						logger.info(npsID.toString());
+						logger.info(incomingData.getFormId().toString());
 						if (npsID.equals(incomingData.getFormId())) {
 							if(NPSUtil.getRating(incomingData.getDataObject())!=null){
 								formServiceProducer.pushToPipeline(
