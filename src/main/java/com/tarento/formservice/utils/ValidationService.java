@@ -55,12 +55,17 @@ public class ValidationService {
 	}
 
 	public String validateSubmittedApplication(IncomingData incomingData) {
+		//LOGGER.info(incomingData.toString());
 		if (incomingData == null) {
+			LOGGER.info("incoming data null");
 			return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
 		}
+		LOGGER.info(incomingData.getFormId().toString());
 		if (incomingData.getFormId() == null) {
+			
 			return Constants.ResponseMessages.FORM_ID_MISSING;
 		}
+		LOGGER.info(incomingData.getDataObject().toString());
 		if (incomingData.dataObjectMissingOrEmpty()) {
 			return Constants.ResponseMessages.DATA_OBJECT_MISSING;
 		} else {
