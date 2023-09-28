@@ -67,8 +67,10 @@ public class ValidationService {
 		}
 		LOGGER.info(incomingData.getDataObject().toString());
 		if (incomingData.dataObjectMissingOrEmpty()) {
+			LOGGER.info("Data object founf to be missing");
 			return Constants.ResponseMessages.DATA_OBJECT_MISSING;
 		} else {
+			LOGGER.info("Data object present");
 			if (incomingData.getDataObject() instanceof Map) {
 				incomingData.setDataObject(removeEmptyFields(incomingData.getDataObject()));
 			}

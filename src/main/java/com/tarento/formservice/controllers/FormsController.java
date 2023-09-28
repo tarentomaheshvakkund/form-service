@@ -186,17 +186,20 @@ public class FormsController {
 					try {
 						logger.info(npsID.toString());
 						logger.info(incomingData.getFormId().toString());
-						if (npsID.equals(incomingData.getFormId())) {
-							if(NPSUtil.getRating(incomingData.getDataObject())!=null){
+						logger.info(""+npsID.equals(incomingData.getFormId()));
+						logger.info(""+npsID.toString().equals(incomingData.getFormId().toString()));
+						
+						if (npsID.toString().equals(incomingData.getFormId().toString())) {
+							if(NPSUtil.getRating(incomingData)!=null){
 								formServiceProducer.pushToPipeline(
-										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()),
+										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
 												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 							}else {
 								logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", "NPS survey data missing"));
 								formServiceProducer.pushToPipeline(
-										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()),
+										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
@@ -220,7 +223,7 @@ public class FormsController {
 			try {
 				if (npsID.equals(incomingData.getFormId())) {
 					formServiceProducer.pushToPipeline(
-							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData.getDataObject()),
+							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
