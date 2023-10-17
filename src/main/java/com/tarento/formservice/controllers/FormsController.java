@@ -186,14 +186,17 @@ public class FormsController {
 								: Status.REVIEW.name())) {
 					// push to kafka as successful consumption
 					try {
-						logger.info(npsID.toString());
+						logger.info("npsID:"+npsID.toString());
 						logger.info(incomingData.getFormId().toString());
 						logger.info(""+npsID.equals(incomingData.getFormId()));
 						logger.info(""+npsID.toString().equals(incomingData.getFormId().toString()));
+						logger.info(""+secondaryNpsID.toString().equals(incomingData.getFormId().toString()));
+						logger.info("secondaryNpsID:"+secondaryNpsID.toString());
 						
 						if (npsID.toString().equals(incomingData.getFormId().toString()) ||
 								secondaryNpsID.toString().equals(incomingData.getFormId().toString())) {
 							if(NPSUtil.getRating(incomingData)!=null){
+								logger.info("pushing platform rating to kafka, data not null");
 								formServiceProducer.pushToPipeline(
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
