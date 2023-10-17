@@ -70,6 +70,8 @@ public class FormsController {
 	@Value("${nps.form.id}")
     private Long npsID; 
 	
+	@Value("${nps.form.secondary.id}")
+	private Long secondaryNpsID; 
 	
 	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String searchForms(
@@ -189,7 +191,8 @@ public class FormsController {
 						logger.info(""+npsID.equals(incomingData.getFormId()));
 						logger.info(""+npsID.toString().equals(incomingData.getFormId().toString()));
 						
-						if (npsID.toString().equals(incomingData.getFormId().toString())) {
+						if (npsID.toString().equals(incomingData.getFormId().toString()) ||
+								secondaryNpsID.toString().equals(incomingData.getFormId().toString())) {
 							if(NPSUtil.getRating(incomingData)!=null){
 								formServiceProducer.pushToPipeline(
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
