@@ -37,6 +37,7 @@ public interface Constants {
 	interface Parameters {
 		static final String ID = "id";
 		static final String X_USER_INFO = "x-user-info";
+		static final String X_USER_ID = "x-authenticated-userid";
 		static final String USER_ID = "userId";
 		static final String ORG_ID = "orgId";
 		static final String EMAIL_ID = "emailId";

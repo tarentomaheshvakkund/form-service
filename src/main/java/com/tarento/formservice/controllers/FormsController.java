@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.http.HttpResponse;
+import org.apache.http.HttpStatus;
 import org.apache.tomcat.util.codec.binary.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,6 +102,9 @@ public class FormsController {
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
 			@RequestParam(value = Constants.ID, required = true) String id) throws JsonProcessingException {
 		Long formId = null;
+		if(id==null) {
+			ResponseGenerator.failureResponse(Constants.ResponseMessages.FORM_ID_MISSING);
+		}
 		if (id.length() <= 13) {
 			formId = Long.parseLong(id);
 		} else if (id instanceof String) {
@@ -161,7 +166,7 @@ public class FormsController {
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_V1)
 	public String saveFormSubmitv1(
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
-			@RequestHeader(value = "x-authenticated-userid", required = false) String fullUserId,
+			@RequestHeader(value = Constants.Parameters.X_USER_ID, required = false) String fullUserId,
 			@RequestBody IncomingData incomingData) throws IOException {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
