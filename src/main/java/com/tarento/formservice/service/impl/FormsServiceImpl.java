@@ -245,6 +245,10 @@ public class FormsServiceImpl implements FormsService {
 						JsonNode innerHits = hitsNode.findValue("hits");
 						for (JsonNode eachInnerHit : innerHits) {
 							form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), FormDetail.class);
+							//fetching and setting total count of submissions
+							Form form_count = new Form();
+							getApplicationsForFormId(form_count, form.getId());
+							form.setAdditionalProperty("total_submissions", form_count.getNumberOfRecords());
 							LOGGER.info("Each Form : {}", gson.toJson(form));
 						}
 					}
