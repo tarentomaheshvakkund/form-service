@@ -197,7 +197,8 @@ public class FormsServiceImpl implements FormsService {
 		return formList;
 	}
 
-	private void getApplicationsForFormId(Form form, Long formId) {
+	private Long getApplicationsForFormId(Form form, Long formId) {
+		Long recordsCount = 0l;
 		MultiSearchResponse response = elasticRepository
 				.executeMultiSearchRequest(buildQueryForGetApplicationsForFormId(formId));
 		JsonNode searchResponse = new ObjectMapper().convertValue(response, JsonNode.class);
@@ -209,12 +210,15 @@ public class FormsServiceImpl implements FormsService {
 				if (aggregationNode != null && aggregationNode.findValue("docCount") != null) {
 					Long countOfSurveyFeedbacks = aggregationNode.findValue("docCount").asLong();
 					form.setNumberOfRecords(countOfSurveyFeedbacks);
+					recordsCount = countOfSurveyFeedbacks;
 				}
 			}
 		}
 		if (form.getNumberOfRecords() == null) {
 			form.setNumberOfRecords(0l);
+			recordsCount = 0l;
 		}
+		return recordsCount;
 	}
 
 	public static int randInt(int min, int max) {
@@ -246,9 +250,10 @@ public class FormsServiceImpl implements FormsService {
 						for (JsonNode eachInnerHit : innerHits) {
 							form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), FormDetail.class);
 							//fetching and setting total count of submissions
-							Form form_count = new Form();
-							getApplicationsForFormId(form_count, form.getId());
-							form.setAdditionalProperty("total_submissions", form_count.getNumberOfRecords());
+							form.setAdditionalProperty("total_submissions", getApplicationsForFormId(form, id));
+							form.setNumberOfRecords(getApplicationsForFormId(form, id));
+							LOGGER.info("Each Form : {}", gson.toJson(form));
+							LOGGER.info("Count from propertie: {}", form.getAdditionalProperties());
 							LOGGER.info("Each Form : {}", gson.toJson(form));
 						}
 					}
