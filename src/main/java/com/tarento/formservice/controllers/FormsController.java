@@ -200,7 +200,7 @@ public class FormsController {
 						Long timestamp = 0L;
 						if(((incomingData.getTimestamp()).toString()).length() > 10)
 						{
-							timestamp = incomingData.getTimestamp()/100000;
+							timestamp = (long) Math.floor((incomingData.getTimestamp())/ 100000);;
 							incomingData.setTimestamp(timestamp);
 						}
 						logger.info("This is the timestamp received : "+ timestamp);
