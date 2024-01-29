@@ -652,7 +652,10 @@ public class FormsServiceImpl implements FormsService {
 		Boolean indexed = Boolean.FALSE;
 		try {
 			if (StringUtils.isBlank(incomingData.getApplicationId())) {
-				incomingData.setTimestamp(DateUtils.getCurrentTimestamp());
+				if(incomingData.getTimestamp() == null)
+				{
+					incomingData.setTimestamp(DateUtils.getCurrentTimestamp());
+				}
 				incomingData.setCreatedDate(DateUtils.getYyyyMmDdInUTC());
 				indexed = formsDao.addFormData(incomingData);
 				appStatusTrack(indexed, objectMapper.convertValue(incomingData, Map.class), action, userInfo);

@@ -162,6 +162,22 @@ public class FormsController {
 			throws IOException {
 				return ResponseGenerator.successResponse(courseFormDto);
 	}
+    
+	
+	public Long checkTimestamp(String timestamp)
+	{
+		Long ts = 0L;
+		if(timestamp.length() > 13)
+		{
+			ts = (long) Math.floor(Long.parseLong(timestamp)/ 1000);
+			logger.info(""+ts);
+		}
+		else
+		{
+			ts = Long.parseLong(timestamp);
+		}
+		return ts;
+	}
 
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_V1)
 	public String saveFormSubmitv1(
@@ -197,7 +213,6 @@ public class FormsController {
 						logger.info(""+npsID.toString().equals(incomingData.getFormId().toString()));
 						logger.info(""+secondaryNpsID.toString().equals(incomingData.getFormId().toString()));
 						logger.info("secondaryNpsID:"+secondaryNpsID.toString());
-						Long timestamp = 0L;
 						logger.info(".." + incomingData);
 						logger.info(".." + incomingData.toString());
 						logger.info(".." + incomingData.getDataObject());
@@ -206,13 +221,7 @@ public class FormsController {
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp());
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp().toString());
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp().toString().length());
-						
-						if(((incomingData.getTimestamp()).toString()).length() > 13)
-						{
-							timestamp = (long) Math.floor((incomingData.getTimestamp())/ 1000);
-							logger.info(""+timestamp);
-							incomingData.setTimestamp(timestamp);
-						}
+						Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
 						logger.info("This is the timestamp received : "+ timestamp);
 						if (npsID.toString().equals(incomingData.getFormId().toString()) ||
 								secondaryNpsID.toString().equals(incomingData.getFormId().toString())) {
