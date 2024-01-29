@@ -216,6 +216,7 @@ public class FormsController {
 						logger.info("This is the timestamp received : "+incomingData.getTimestamp().toString() +" with length "+ incomingData.getTimestamp().toString().length());
 						Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
 						logger.info("This is the timestamp received : "+ timestamp);
+						incomingData.setTimestamp(timestamp);
 						if (npsID.toString().equals(incomingData.getFormId().toString()) ||
 								secondaryNpsID.toString().equals(incomingData.getFormId().toString())) {
 							if(NPSUtil.getRating(incomingData)!=null){
@@ -251,6 +252,9 @@ public class FormsController {
 
 			try {
 				if (npsID.equals(incomingData.getFormId())) {
+					Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
+					logger.info("This is the timestamp received : "+ timestamp);
+					incomingData.setTimestamp(timestamp);
 					formServiceProducer.pushToPipeline(
 							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
