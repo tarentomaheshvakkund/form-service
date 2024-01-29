@@ -261,6 +261,17 @@ public class FormsController {
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
 				}
+				else if(secondaryNpsID.equals(incomingData.getFormId()))
+				{
+					Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
+					logger.info("This is the timestamp received : "+ timestamp);
+					incomingData.setTimestamp(timestamp);
+					formServiceProducer.pushToPipeline(
+							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
+									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
+									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+				}
 			} catch (Exception e) {
 				e.printStackTrace(System.out);
 				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
