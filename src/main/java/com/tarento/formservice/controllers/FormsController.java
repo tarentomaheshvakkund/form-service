@@ -198,9 +198,15 @@ public class FormsController {
 						logger.info(""+secondaryNpsID.toString().equals(incomingData.getFormId().toString()));
 						logger.info("secondaryNpsID:"+secondaryNpsID.toString());
 						Long timestamp = 0L;
+						logger.info(".." + incomingData);
+						logger.info(".." + incomingData.toString());
+						logger.info(".." + incomingData.getDataObject());
+						logger.info(".." + incomingData.getFormId());
+						logger.info(".." + incomingData.getVersion());
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp());
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp().toString());
 						logger.info("This is the timestamp received : "+ incomingData.getTimestamp().toString().length());
+						
 						if(((incomingData.getTimestamp()).toString()).length() > 13)
 						{
 							timestamp = (long) Math.floor((incomingData.getTimestamp())/ 1000);
