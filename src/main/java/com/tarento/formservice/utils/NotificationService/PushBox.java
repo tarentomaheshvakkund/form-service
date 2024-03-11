@@ -29,11 +29,11 @@ public class PushBox {
 	@Autowired
 	private PushBox(AppConfiguration appConfiguration) {
 		appConfig = appConfiguration;
-		initialize();
+		// initialize();
 	}
 
 	private void initialize() {
-		try {
+		/* try {
 			FirebaseOptions options = new FirebaseOptions.Builder().setCredentials(
 					GoogleCredentials.fromStream(new ClassPathResource(appConfig.getFcmFileName()).getInputStream()))
 					.build();
@@ -42,7 +42,7 @@ public class PushBox {
 		} catch (Exception e) {
 			e.printStackTrace();
 			LOGGER.error(String.format(Constants.EXCEPTION, "initialize", e.getMessage()));
-		}
+		} */
 	}
 
 	public static void sendMessagesToDevices(SendMessagePrototype messagePrototype, Map<String, String> dataMap) {
