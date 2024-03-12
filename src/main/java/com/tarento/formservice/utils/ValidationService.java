@@ -55,28 +55,22 @@ public class ValidationService {
 	}
 
 	public String validateSubmittedApplication(IncomingData incomingData) {
-		//LOGGER.info(incomingData.toString());
 		if (incomingData == null) {
-			LOGGER.info("incoming data null");
 			return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
 		}
-		LOGGER.info(incomingData.getFormId().toString());
-		if (incomingData.getFormId() == null) {
-			
+		if (incomingData.getId() == null) {
 			return Constants.ResponseMessages.FORM_ID_MISSING;
 		}
-		LOGGER.info(incomingData.getDataObject().toString());
-		if (incomingData.dataObjectMissingOrEmpty()) {
-			LOGGER.info("Data object founf to be missing");
+		if (incomingData.getDataObject() == null) {
 			return Constants.ResponseMessages.DATA_OBJECT_MISSING;
 		} else {
-			LOGGER.info("Data object present");
 			if (incomingData.getDataObject() instanceof Map) {
 				incomingData.setDataObject(removeEmptyFields(incomingData.getDataObject()));
 			}
 		}
 		return Constants.ResponseCodes.SUCCESS;
 	}
+
 
 	public String validateApplicationReview(IncomingData incomingData) {
 		if (incomingData == null) {

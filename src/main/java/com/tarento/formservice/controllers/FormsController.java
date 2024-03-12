@@ -69,12 +69,6 @@ public class FormsController {
 	@Autowired
 	private ValidationService validationService;
 
-	@Value("${nps.form.id}")
-    private Long npsID; 
-	
-	@Value("${nps.form.secondary.id}")
-	private Long secondaryNpsID; 
-	
 	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String searchForms(
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
@@ -170,57 +164,23 @@ public class FormsController {
 			@RequestBody IncomingData incomingData) throws IOException {
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
-		String userID = resolveUserId(fullUserId);
-		logger.info("User ID fetched : " + userID);
 		if (validation.equals(Constants.ResponseCodes.SUCCESS)) {
 			try {
 				validationService.validateApplicationStatus(incomingData);
-				UserInfo userInfo = null;
+				UserInfo userInfo = new UserInfo();
+				userInfo.setId(80788108881990l);
+				userInfo.setEmailId("admin@pulz.com");
 				if (StringUtils.isNotBlank(xUserInfo)) {
 					userInfo = new Gson().fromJson(xUserInfo, UserInfo.class);
 					if (StringUtils.isBlank(incomingData.getApplicationId())) {
 						incomingData.setCreatedBy(userInfo.getEmailId());
-					} else if (incomingData.getUpdatedBy() != null) {
-						incomingData.setUpdatedBy(userID);
+					} else {
+						incomingData.setUpdatedBy(userInfo.getEmailId());
 					}
 				}
-				incomingData.setCreatedBy(userID);
-				incomingData.setUpdatedBy(userID);
 				if (formsService.saveFormSubmitv1(incomingData, userInfo,
 						StringUtils.isBlank(incomingData.getApplicationId()) ? Status.NEW.name()
 								: Status.REVIEW.name())) {
-					// push to kafka as successful consumption
-					try {
-						logger.info("npsID:"+npsID.toString());
-						logger.info(incomingData.getFormId().toString());
-						logger.info(""+npsID.equals(incomingData.getFormId()));
-						logger.info(""+npsID.toString().equals(incomingData.getFormId().toString()));
-						logger.info(""+secondaryNpsID.toString().equals(incomingData.getFormId().toString()));
-						logger.info("secondaryNpsID:"+secondaryNpsID.toString());
-						
-						if (npsID.toString().equals(incomingData.getFormId().toString()) ||
-								secondaryNpsID.toString().equals(incomingData.getFormId().toString())) {
-							if(NPSUtil.getRating(incomingData)!=null){
-								logger.info("pushing platform rating to kafka, data not null");
-								formServiceProducer.pushToPipeline(
-										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
-												incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
-												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
-							}else {
-								logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", "NPS survey data missing"));
-								formServiceProducer.pushToPipeline(
-										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
-												incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
-												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
-							}
-							
-						}
-					} catch (Exception e) {
-						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
-						e.printStackTrace(System.out);
-					}
 					return ResponseGenerator.successResponse(Boolean.TRUE);
 				}
 			} catch (Exception e) {
@@ -228,22 +188,6 @@ public class FormsController {
 				return ResponseGenerator.failureResponse(Constants.ResponseMessages.CHECK_REQUEST_PARAMS);
 			}
 			return ResponseGenerator.failureResponse();
-		} else if (validation.equals(Constants.ResponseMessages.DATA_OBJECT_MISSING)) {
-			// form discarded, push to kafka
-
-			try {
-				if (npsID.equals(incomingData.getFormId())) {
-					formServiceProducer.pushToPipeline(
-							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
-									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
-									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
-				}
-			} catch (Exception e) {
-				e.printStackTrace(System.out);
-				logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
-			}
-			return ResponseGenerator.successResponse(validation);
 		}
 		return ResponseGenerator.failureResponse(validation);
 	}
