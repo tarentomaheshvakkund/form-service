@@ -330,7 +330,9 @@ public class FormsServiceImpl implements FormsService {
 						.subAggregation(AggregationBuilders.topHits("LatestVersion").from(0).size(1)
 								.version(Boolean.FALSE).explain(Boolean.FALSE)
 								.sort(SortBuilders.fieldSort("version").order(SortOrder.DESC))));
-		return new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder);
+		SearchRequest newSearchRequest = new SearchRequest(appConfig.getFormIndex()).source(searchSourceBuilder); 
+		LOGGER.info("Search Request : " + newSearchRequest);
+		return newSearchRequest;
 	}
 
 	private SearchRequest buildQueryToGetCoursesBySurveyId(Long formId) {
