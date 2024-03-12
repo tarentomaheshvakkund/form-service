@@ -105,13 +105,12 @@ public class FormsController {
 		if(id==null) {
 			ResponseGenerator.failureResponse(Constants.ResponseMessages.FORM_ID_MISSING);
 		} 
-		formId = Long.parseLong(id);
-		/* if (id.length() <= 13) {
+		if (id.length() <= 13) {
 			formId = Long.parseLong(id);
 		} else if (id instanceof String) {
 			FormData fData = decodeValue(String.valueOf(id));
 			formId = fData.getId();
-		} */
+		}
 		return ResponseGenerator.successResponse(formsService.getFormById(formId));
 	}
 
