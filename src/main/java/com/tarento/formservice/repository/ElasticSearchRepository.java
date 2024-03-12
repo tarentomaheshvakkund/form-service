@@ -72,8 +72,8 @@ public class ElasticSearchRepository {
 	private ElasticSearchRepository(AppConfiguration appConfiguration, RestTemplate restTemp) {
 		appConfig = appConfiguration;
 		restTemplate = restTemp;
-		client = connectToElasticSearch();
-		client2 = connectToElasticSearch2();
+		// client = connectToElasticSearch();
+		client = connectToElasticSearch2();
 	}
 
 	private RestHighLevelClient connectToElasticSearch() {
@@ -94,8 +94,7 @@ public class ElasticSearchRepository {
 	private RestHighLevelClient connectToElasticSearch2() {
 		final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
 		credentialsProvider.setCredentials(AuthScope.ANY,
-			//	new UsernamePasswordCredentials("elastic", "PuAz@itAqwsaR34bYu")); 
-				new UsernamePasswordCredentials("elastic", "Elastic123")); 
+			new UsernamePasswordCredentials(appConfig.getElasticUsername(), appConfig.getElasticPassword())); 
 
 		HttpClientConfigCallback httpClientConfigCallback = new HttpClientConfigCallback() {
 			@Override
@@ -103,13 +102,9 @@ public class ElasticSearchRepository {
 				return httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
 			}
 		};
-		//return new RestHighLevelClient(
-			//	RestClient.builder(new HttpHost("es.rain.idc.tarento.com",443, "http"))
-				//.setHttpClientConfigCallback(httpClientConfigCallback)); 
 		return new RestHighLevelClient(
-				RestClient.builder(new HttpHost("es.rain.idc.tarento.com"))
-				.setHttpClientConfigCallback(httpClientConfigCallback));
-
+				RestClient.builder(new HttpHost(appConfig.getElasticHostName(),appConfig.getElasticPort(), appConfig.getElasticProtocol()))
+				.setHttpClientConfigCallback(httpClientConfigCallback)); 
 	}
 
 	/**

@@ -21,6 +21,9 @@ public class AppConfiguration {
 	@Value("${services.esindexer.host.port}")
 	private int elasticPort;
 
+	@Value("${services.esindexer.host.protocol}")
+	private String elasticProtocol;
+
 	@Value("${services.esindexer.username}")
 	private String elasticUsername;
 
