@@ -95,6 +95,9 @@ public class AppConfiguration {
 
 	@Value("${user.routes.getuserdevicetoken}")
 	private String getUserDeviceTokenAPI;
+
+	@Value("${survey.link.base.path}")
+	private String surveyBasePath; 
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
