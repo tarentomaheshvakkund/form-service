@@ -92,6 +92,9 @@ public class AppConfiguration {
 
 	@Value("${user.routes.getuserdevicetoken}")
 	private String getUserDeviceTokenAPI;
+
+	@Value("${kafka.topics.nps.survey.submission}")
+	private String surveyKafkaTopic;
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
@@ -309,5 +312,11 @@ public class AppConfiguration {
 		this.activityLogIndex = activityLogIndex;
 	}
 
-	
+	public String getSurveyKafkaTopic() {
+		return surveyKafkaTopic;
+	}
+
+	public void setSurveyKafkaTopic(String surveyKafkaTopic) {
+		this.surveyKafkaTopic = surveyKafkaTopic;
+	}
 }
