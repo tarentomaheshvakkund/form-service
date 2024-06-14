@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.tarento.formservice.utils.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
@@ -43,11 +44,6 @@ import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.producer.FormServiceProducer;
 import com.tarento.formservice.service.FormsService;
-import com.tarento.formservice.utils.Constants;
-import com.tarento.formservice.utils.NPSUtil;
-import com.tarento.formservice.utils.PathRoutes;
-import com.tarento.formservice.utils.ResponseGenerator;
-import com.tarento.formservice.utils.ValidationService;
 
 /**
  * 
@@ -73,7 +69,10 @@ public class FormsController {
     private Long npsID; 
 	
 	@Value("${nps.form.secondary.id}")
-	private Long secondaryNpsID; 
+	private Long secondaryNpsID;
+
+	@Autowired
+	private AppConfiguration appConfig;
 	
 	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String searchForms(
@@ -225,14 +224,14 @@ public class FormsController {
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
 												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+										appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
 							}else {
 								logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", "NPS survey data missing"));
 								formServiceProducer.pushToPipeline(
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+										appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
 							}
 							
 						}
@@ -270,7 +269,7 @@ public class FormsController {
 							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+							appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
 				}
 			} catch (Exception e) {
 				e.printStackTrace(System.out);
