@@ -258,7 +258,7 @@ public class FormsController {
 							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-							Constants.SURVEY_KAFKA_TOPIC, Constants.SURVEY_KAFKA_TOPIC);
+							appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
 				}
 				else if(secondaryNpsID.equals(incomingData.getFormId()))
 				{
