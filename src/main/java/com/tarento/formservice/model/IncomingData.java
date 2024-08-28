@@ -28,6 +28,7 @@ public class IncomingData {
 	private Object inspectorSummaryDataObject;
 	private String formData;
 	private String status;
+	private String userType;
 	private String notes;
 	private List<Object> comments;
 	private AssignApplication inspection;
@@ -181,6 +182,12 @@ public class IncomingData {
 	public void setInspectionCompletedDate(String inspectionCompletedDate) {
 		this.inspectionCompletedDate = inspectionCompletedDate;
 	}
+	public String getUserType() {
+		return userType;
+	}
+	public void setUserType(String userType) {
+		this.userType = userType;
+	}
 
 	public boolean dataObjectMissingOrEmpty() {
 		System.out.println(this.dataObject.toString());
@@ -193,3 +200,4 @@ public class IncomingData {
 		return false;
 	}
 }
+

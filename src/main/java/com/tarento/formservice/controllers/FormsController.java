@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.tarento.formservice.utils.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
@@ -31,6 +30,7 @@ import com.google.gson.Gson;
 import com.tarento.formservice.model.AssignApplication;
 import com.tarento.formservice.model.Consent;
 import com.tarento.formservice.model.FormCompletionStatus;
+import com.tarento.formservice.model.FormUpgradedCompletionStatus;
 import com.tarento.formservice.model.FormData;
 import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.model.KeyValue;
@@ -44,6 +44,11 @@ import com.tarento.formservice.models.Form;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.producer.FormServiceProducer;
 import com.tarento.formservice.service.FormsService;
+import com.tarento.formservice.utils.Constants;
+import com.tarento.formservice.utils.NPSUtil;
+import com.tarento.formservice.utils.PathRoutes;
+import com.tarento.formservice.utils.ResponseGenerator;
+import com.tarento.formservice.utils.ValidationService;
 
 /**
  * 
@@ -69,10 +74,14 @@ public class FormsController {
     private Long npsID; 
 	
 	@Value("${nps.form.secondary.id}")
-	private Long secondaryNpsID;
+	private Long secondaryNpsID; 
 
-	@Autowired
-	private AppConfiguration appConfig;
+	@Value("${kafka.topics.nps.survey.submission}")
+	private String npsKafkaTopic;
+
+	@Value("${kafka.topics.nps.upgraded.survey.submission}")
+	private String npsUpgradedKafkaTopic;
+
 	
 	@PostMapping(value = PathRoutes.FormServiceApi.SEARCH_FORMS, produces = MediaType.APPLICATION_JSON_VALUE)
 	public String searchForms(
@@ -223,17 +232,69 @@ public class FormsController {
 								formServiceProducer.pushToPipeline(
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), true, Constants.SURVEY_NPS_ACTIVITY,
-												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
+												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE), npsKafkaTopic, npsKafkaTopic);
 							}else {
 								logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", "NPS survey data missing"));
 								formServiceProducer.pushToPipeline(
 										new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 												incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
-												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-										appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
+												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE), npsKafkaTopic, npsKafkaTopic);
 							}
 							
+						}
+						else
+						{
+							logger.info("Upgraded NPS form");
+							logger.info("=============================");
+							logger.info((NPSUtil.getRating(incomingData)).toString());
+							logger.info("=============================");
+				            if(NPSUtil.getRating(incomingData)!=null)
+							{
+							int rating = NPSUtil.getRating(incomingData);
+							if(rating >= -1 && rating <= 6)
+							{
+								incomingData.setUserType("Detracters");
+							}
+
+							if(rating >= -1 && rating <= 6)
+							{
+								incomingData.setUserType("Detracters");
+							}
+							else if(rating > 6 && rating < 9)
+							{
+								incomingData.setUserType("Passives");
+							}
+							else
+							{
+								incomingData.setUserType("Promoters");
+							}
+							if(rating == -1)
+							{
+								logger.info("pushing platform rating to kafka, data not null");
+								formServiceProducer.pushToPipeline(
+										new FormUpgradedCompletionStatus(userID, NPSUtil.getRating(incomingData),
+												incomingData.getTimestamp(), false, incomingData.getUserType(), Constants.SURVEY_NPS_ACTIVITY,
+												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+										npsUpgradedKafkaTopic, npsUpgradedKafkaTopic);
+							}
+							else
+							{
+							    logger.info("pushing platform rating to kafka, data not null");
+								formServiceProducer.pushToPipeline(
+										new FormUpgradedCompletionStatus(userID, NPSUtil.getRating(incomingData),
+												incomingData.getTimestamp(), true, incomingData.getUserType(), Constants.SURVEY_NPS_ACTIVITY,
+												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+										npsUpgradedKafkaTopic, npsUpgradedKafkaTopic);
+							}
+							}else {
+								incomingData.setUserType("Detracters");
+								logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", "NPS upgraded survey data missing"));
+								formServiceProducer.pushToPipeline(
+										new FormUpgradedCompletionStatus(userID, NPSUtil.getRating(incomingData),
+												incomingData.getTimestamp(), false, incomingData.getUserType(), Constants.SURVEY_NPS_ACTIVITY,
+												incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+										npsUpgradedKafkaTopic, npsUpgradedKafkaTopic);
+							}
 						}
 					} catch (Exception e) {
 						logger.error(String.format(Constants.EXCEPTION, "saveFormSubmitv1", e.getMessage()));
@@ -258,7 +319,7 @@ public class FormsController {
 							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-							appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
+							npsKafkaTopic, npsKafkaTopic);
 				}
 				else if(secondaryNpsID.equals(incomingData.getFormId()))
 				{
@@ -269,7 +330,19 @@ public class FormsController {
 							new FormCompletionStatus(userID, NPSUtil.getRating(incomingData),
 									incomingData.getTimestamp(), false, Constants.SURVEY_NPS_ACTIVITY,
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
-							appConfig.getSurveyKafkaTopic(), appConfig.getSurveyKafkaTopic());
+							npsKafkaTopic, npsKafkaTopic);
+				}
+				else
+				{
+					Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
+					logger.info("This is the timestamp received : "+ timestamp);
+					incomingData.setTimestamp(timestamp);
+					incomingData.setUserType("Detracters");
+					formServiceProducer.pushToPipeline(
+							new FormUpgradedCompletionStatus(userID, NPSUtil.getRating(incomingData),
+									incomingData.getTimestamp(), false, incomingData.getUserType(), Constants.SURVEY_NPS_ACTIVITY,
+									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
+							npsUpgradedKafkaTopic, npsUpgradedKafkaTopic);
 				}
 			} catch (Exception e) {
 				e.printStackTrace(System.out);
@@ -645,3 +718,4 @@ public class FormsController {
 		return userId; 
 	}
 }
+

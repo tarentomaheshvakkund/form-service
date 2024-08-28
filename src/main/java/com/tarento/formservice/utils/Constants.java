@@ -118,6 +118,8 @@ public interface Constants {
 	public static final String BY = "by";
 	public static final String SURVEY_ID = "surveyId";
 	public static final String LEAD_INSPECTOR = "inspectionLeadInspector";
+	public static final String SURVEY_KAFKA_TOPIC= "nps_submission";
+	public static final String SURVEY_UPGRADED_KAFKA_TOPIC = "nps_upgraded_submission";
 	public static final String SURVEY_NPS_ACTIVITY= "nps_submission";
 
 	public static final String APPEND_KEYWORD = ".keyword";
@@ -167,3 +169,4 @@ public interface Constants {
 	}
 
 }
+
