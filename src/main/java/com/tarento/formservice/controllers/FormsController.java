@@ -75,6 +75,9 @@ public class FormsController {
 	
 	@Value("${nps.form.secondary.id}")
 	private Long secondaryNpsID; 
+	
+	@Value("${nps.form.upgraded.id}")
+	private Long npsUpgradedID; 
 
 	@Value("${kafka.topics.nps.survey.submission}")
 	private String npsKafkaTopic;
@@ -242,7 +245,7 @@ public class FormsController {
 							}
 							
 						}
-						else
+						if (npsUpgradedID.toString().equals(incomingData.getFormId().toString()))
 						{
 							logger.info("Upgraded NPS form");
 							logger.info("=============================");
@@ -321,7 +324,7 @@ public class FormsController {
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 							npsKafkaTopic, npsKafkaTopic);
 				}
-				else if(secondaryNpsID.equals(incomingData.getFormId()))
+				if(secondaryNpsID.equals(incomingData.getFormId()))
 				{
 					Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
 					logger.info("This is the timestamp received : "+ timestamp);
@@ -332,7 +335,7 @@ public class FormsController {
 									incomingData.getFormId(), Constants.ServiceRepositories.FORM_SERVICE),
 							npsKafkaTopic, npsKafkaTopic);
 				}
-				else
+				if(npsUpgradedID.equals(incomingData.getFormId()))
 				{
 					Long timestamp = checkTimestamp(incomingData.getTimestamp().toString());
 					logger.info("This is the timestamp received : "+ timestamp);
