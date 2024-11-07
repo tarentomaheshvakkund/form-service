@@ -193,6 +193,10 @@ public class FormsController {
 			@RequestHeader(value = Constants.Parameters.X_USER_ID, required = false) String fullUserId,
 			@RequestBody IncomingData incomingData) throws IOException {
 
+		// Process form questions to replace question text with unique identifiers
+		Map<String, Object> processedFormData = processFormQuestions(incomingData.getFormData());
+		incomingData.setFormData(processedFormData);
+
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
 		logger.info("User ID fetched : " + userID);
@@ -351,6 +355,20 @@ public class FormsController {
 			return ResponseGenerator.successResponse(validation);
 		}
 		return ResponseGenerator.failureResponse(validation);
+	}
+
+	// Method to process form questions and replace question text with unique identifiers
+	private Map<String, Object> processFormQuestions(Map<String, Object> formData) {
+		Map<String, Object> processedData = new HashMap<>();
+		int questionNumber = 1;
+
+		for (Map.Entry<String, Object> entry : formData.entrySet()) {
+			// Generate unique key for each question (e.g., "question1", "question2", etc.)
+			String uniqueKey = "question" + questionNumber++;
+			processedData.put(uniqueKey, entry.getValue());
+		}
+
+		return processedData;
 	}
 
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_BULK)

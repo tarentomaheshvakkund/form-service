@@ -1,11 +1,10 @@
 package com.tarento.formservice.model;
 
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.tarento.formservice.controllers.FormsController;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -26,7 +25,8 @@ public class IncomingData {
 	private Object dataObject;
 	private Object inspectorDataObject;
 	private Object inspectorSummaryDataObject;
-	private String formData;
+//	private String formData;
+	private Map<String, Object> formData;  // Updated to handle Map structure
 	private String status;
 	private String userType;
 	private String notes;
@@ -104,12 +104,22 @@ public class IncomingData {
 	public void setInspectorSummaryDataObject(Object inspectorSummaryDataObject) {
 		this.inspectorSummaryDataObject = inspectorSummaryDataObject;
 	}
-	public String getFormData() {
+//	public String getFormData() {
+//		return formData;
+//	}
+//	public void setFormData(String formData) {
+//		this.formData = formData;
+//	}
+
+
+	public Map<String, Object> getFormData() {
 		return formData;
 	}
-	public void setFormData(String formData) {
+
+	public void setFormData(Map<String, Object> formData) {
 		this.formData = formData;
 	}
+
 	public String getStatus() {
 		return status;
 	}
