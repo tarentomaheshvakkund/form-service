@@ -1,10 +1,7 @@
 package com.tarento.formservice.controllers;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
@@ -193,9 +190,21 @@ public class FormsController {
 			@RequestHeader(value = Constants.Parameters.X_USER_ID, required = false) String fullUserId,
 			@RequestBody IncomingData incomingData) throws IOException {
 
-		// Process form questions to replace question text with unique identifiers
-		Map<String, Object> processedFormData = processFormQuestions(incomingData.getFormData());
-		incomingData.setFormData(processedFormData);
+		Object dataObjectObj = incomingData.getDataObject();
+		if (dataObjectObj instanceof Map) {
+			Map<String, String> dataObject = (Map<String, String>) dataObjectObj;
+			Map<String, String> sanitizedDataObject = new LinkedHashMap<>();
+
+			dataObject.forEach((key, value) -> {
+				// Sanitize the key by replacing special characters and trimming
+				String sanitizedKey = Optional.ofNullable(key)
+						.map(k -> k.replaceAll("[^a-zA-Z0-9\\s&%?]", " ").trim())
+						.orElse("");
+				sanitizedDataObject.put(sanitizedKey, value);
+			});
+
+			incomingData.setDataObject(sanitizedDataObject);
+		}
 
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
@@ -355,20 +364,6 @@ public class FormsController {
 			return ResponseGenerator.successResponse(validation);
 		}
 		return ResponseGenerator.failureResponse(validation);
-	}
-
-	// Method to process form questions and replace question text with unique identifiers
-	private Map<String, Object> processFormQuestions(Map<String, Object> formData) {
-		Map<String, Object> processedData = new HashMap<>();
-		int questionNumber = 1;
-
-		for (Map.Entry<String, Object> entry : formData.entrySet()) {
-			// Generate unique key for each question (e.g., "question1", "question2", etc.)
-			String uniqueKey = "question" + questionNumber++;
-			processedData.put(uniqueKey, entry.getValue());
-		}
-
-		return processedData;
 	}
 
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_BULK)
