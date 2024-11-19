@@ -192,20 +192,17 @@ public class FormsController {
 
 		Object dataObjectObj = incomingData.getDataObject();
 		if (dataObjectObj instanceof Map) {
-			Map<String, String> dataObject = (Map<String, String>) dataObjectObj;
-			Map<String, String> sanitizedDataObject = new LinkedHashMap<>();
+			Map<String, Object> dataObject = (Map<String, Object>) dataObjectObj;
+			Map<String, Object> sanitizedDataObject = new LinkedHashMap<>();
 
 			dataObject.forEach((key, value) -> {
-				// Sanitize the key by replacing special characters and trimming
 				String sanitizedKey = Optional.ofNullable(key)
 						.map(k -> k.replaceAll("[^a-zA-Z0-9\\s&%?]", " ").trim())
 						.orElse("");
 				sanitizedDataObject.put(sanitizedKey, value);
 			});
-
 			incomingData.setDataObject(sanitizedDataObject);
 		}
-
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
 		logger.info("User ID fetched : " + userID);

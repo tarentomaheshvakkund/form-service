@@ -25,14 +25,12 @@ public class IncomingData {
 	private Object dataObject;
 	private Object inspectorDataObject;
 	private Object inspectorSummaryDataObject;
-//	private String formData;
-	private Map<String, Object> formData;  // Updated to handle Map structure
+	private String formData;
 	private String status;
 	private String userType;
 	private String notes;
 	private List<Object> comments;
 	private AssignApplication inspection;
-
 	private String createdBy;
 	private String createdDate;
 	private String updatedBy;
@@ -42,8 +40,7 @@ public class IncomingData {
 	private String inspectionDate;
 	private String inspectionCompletedDate;
 	private Object user;
-	
-	
+
 	public Long getId() {
 		return id;
 	}
@@ -104,22 +101,12 @@ public class IncomingData {
 	public void setInspectorSummaryDataObject(Object inspectorSummaryDataObject) {
 		this.inspectorSummaryDataObject = inspectorSummaryDataObject;
 	}
-//	public String getFormData() {
-//		return formData;
-//	}
-//	public void setFormData(String formData) {
-//		this.formData = formData;
-//	}
-
-
-	public Map<String, Object> getFormData() {
+	public String getFormData() {
 		return formData;
 	}
-
-	public void setFormData(Map<String, Object> formData) {
+	public void setFormData(String formData) {
 		this.formData = formData;
 	}
-
 	public String getStatus() {
 		return status;
 	}
