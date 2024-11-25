@@ -41,6 +41,9 @@ public class ValidationService {
 				if (StringUtils.isBlank(field.getName())) {
 					return Constants.ResponseMessages.FIELD_NAME_MISSING;
 				}
+				String sanitizedFieldName = field.getName().trim()
+						.replaceAll("^[\\s./?]+|[\\s./?]+$", "");
+				field.setName(sanitizedFieldName);
 				if (field.getOrder() == null || field.getOrder() == 0 || fieldOrders.contains(field.getOrder())) {
 					return Constants.ResponseMessages.FIELD_ORDER_MISSING;
 				}
