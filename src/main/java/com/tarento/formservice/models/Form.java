@@ -27,6 +27,9 @@ public class Form {
 	private String formLink;
 	private String status;
 
+	@JsonProperty("clientVerion")
+	private Float clientVerion;
+
 	public Long getCreatedDate() {
 		return createdDate;
 	}
@@ -100,5 +103,14 @@ public class Form {
 	public void setStatus(String status) {
 		this.status = status;
 	}
+
+	public Float getClientVerion() {
+		return clientVerion;
+	}
+
+	public void setClientVerion(Float clientVerion) {
+		this.clientVerion = clientVerion;
+	}
+
 
 }
