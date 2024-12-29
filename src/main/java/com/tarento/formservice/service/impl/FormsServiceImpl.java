@@ -182,7 +182,7 @@ public class FormsServiceImpl implements FormsService {
 								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(),
 										FormDetail.class);
 							} else {
-								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), Form.class);
+								form = gson.fromJson(eachInnerHit.findValue("sourceAsMap").toString(), FormDetail.class);
 								form.setCreatedDate(form.getId());
 								form.setFormLink("https://igot-dev.in/surveys/" + form.getId());
 							}
