@@ -6,6 +6,9 @@ import org.springframework.context.annotation.PropertySource;
 
 import lombok.Getter;
 
+import java.util.Arrays;
+import java.util.List;
+
 @Configuration
 @SuppressWarnings("all")
 @Getter
@@ -95,6 +98,24 @@ public class AppConfiguration {
 
 	@Value("${kafka.topics.nps.survey.submission}")
 	private String surveyKafkaTopic;
+
+	@Value("${es.fs.forms.index.name.v2}")
+	private String formIndexV2;
+
+	@Value("${es.fs.formsdata.index.name.v2}")
+	private String formDataIndexV2;
+
+	@Value("${max.allowed.page}")
+	private String maxAllowedPage;
+
+	@Value("${max.allowed.page.size}")
+	private String maxAllowedPageSize;
+
+	@Value("${allowed.search.filters.keys}")
+	private String allowedSearchFiltersKeys;
+
+	@Value("${max.allowed.form.fields.size}")
+	private String maxAllowedFormFieldsSize;
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
@@ -318,5 +339,53 @@ public class AppConfiguration {
 
 	public void setSurveyKafkaTopic(String surveyKafkaTopic) {
 		this.surveyKafkaTopic = surveyKafkaTopic;
+	}
+
+	public String getFormIndexV2() {
+		return formIndexV2;
+	}
+
+	public void setFormIndexV2(String formIndexV2) {
+		this.formIndexV2 = formIndexV2;
+	}
+
+	public String getFormDataIndexV2() {
+		return formDataIndexV2;
+	}
+
+	public void setFormDataIndexV2(String formDataIndexV2) {
+		this.formDataIndexV2 = formDataIndexV2;
+	}
+
+	public String getMaxAllowedPage() {
+		return maxAllowedPage;
+	}
+
+	public void setMaxAllowedPage(String maxAllowedPage) {
+		this.maxAllowedPage = maxAllowedPage;
+	}
+
+	public String getMaxAllowedPageSize() {
+		return maxAllowedPageSize;
+	}
+
+	public void setMaxAllowedPageSize(String maxAllowedPageSize) {
+		this.maxAllowedPageSize = maxAllowedPageSize;
+	}
+
+	public List<String> getAllowedSearchFiltersKeys() {
+		return Arrays.asList(allowedSearchFiltersKeys.split(","));
+	}
+
+	public void setAllowedSearchFiltersKeys(String allowedSearchFiltersKeys) {
+		this.allowedSearchFiltersKeys = allowedSearchFiltersKeys;
+	}
+
+	public String getMaxAllowedFormFieldsSize() {
+		return maxAllowedFormFieldsSize;
+	}
+
+	public void setMaxAllowedFormFieldsSize(String maxAllowedFormFieldsSize) {
+		this.maxAllowedFormFieldsSize = maxAllowedFormFieldsSize;
 	}
 }

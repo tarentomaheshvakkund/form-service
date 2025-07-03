@@ -1,0 +1,24 @@
+package com.tarento.formservice.modelsv2;
+
+import lombok.Builder;
+import lombok.Data;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+
+@Data
+@Builder
+public class FormSubmissionDocument {
+    private String formId;
+    private String applicationId; // Optional, based on your mapping
+    private Integer version;
+    private String status;
+    private String createdBy;
+    private Date createdDate;
+    private String updatedBy;
+    private Date updatedDate;
+    private List<QuestionResponse> responses;
+    private Map<String, Object> submissionMeta;
+}
+

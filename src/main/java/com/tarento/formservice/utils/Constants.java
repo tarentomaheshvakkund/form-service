@@ -87,6 +87,7 @@ public interface Constants {
 		static final String FIELD_MISSING = "Form fields is missing";
 		static final String FIELD_NAME_MISSING = "Field name is missing";
 		static final String FIELD_ORDER_MISSING = "Check field order";
+		static final String CLIENT_VERSION_MISSING = "Client version is missing";
 
 		static final String FORM_ID_MISSING = "Form id is missing";
 		static final String DATA_OBJECT_MISSING = "Data object is missing";
@@ -95,6 +96,7 @@ public interface Constants {
 		static final String INSPECTOR_SUMMARY_MISSING = "Inspector Summary is missing";
 		static final String SURVEY_REJECTED = "Rejected";
 		static final String SURVEY_SUBMITTED = "Submitted";
+		static final String FORM_RESPONSE_EMPTY = "Form response is empty";
 	}
 
 	static final String HTTP = "https://";
@@ -121,6 +123,27 @@ public interface Constants {
 	public static final String SURVEY_KAFKA_TOPIC= "nps_submission";
 	public static final String SURVEY_UPGRADED_KAFKA_TOPIC = "nps_upgraded_submission";
 	public static final String SURVEY_NPS_ACTIVITY= "nps_submission";
+	public static final String FORM = "form";
+	public static final String CONTEXT_TYPE = "contextType";
+	public static final String PUBLISH = "PUBLISH";
+	public static final String DRAFT = "DRAFT";
+	public static final String DOC_TYPE = "_doc";
+	public static final String TITLE = "title";
+	public static final String META = "meta";
+	public static final String MANDATORY_FIELDS = "mandatoryFields";
+	public static final String CLIENT_VERSION = "clientVersion";
+	public static final String CREATED_DATE = "createdDate";
+	public static final String UPDATED_DATE = "updatedDate";
+	public static final String UPDATED_BY = "updatedBy";
+	public static final String VERSION = "version";
+	public static final String FIELDS = "fields";
+	public static final String DOC_ID = "docId";
+	public static final String COUNT = "count";
+	public static final String DATA = "data";
+	public static final String ORDER = "order";
+	public static final String DESC = "DESC";
+
+
 
 	public static final String APPEND_KEYWORD = ".keyword";
 
