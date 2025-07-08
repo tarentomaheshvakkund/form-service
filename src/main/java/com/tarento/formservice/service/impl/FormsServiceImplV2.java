@@ -497,7 +497,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             content.put(Constants.COUNT, searchResponse.getHits().getTotalHits());
             content.put(Constants.RESULT, finalResults);
             response.put(Constants.STATUS, "success");
-            response.put(Constants.COUNT, searchResponse.getHits().getTotalHits());
             response.put(Constants.DATA, content);
             return response;
 
@@ -761,9 +760,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             long totalHits = hits.getTotalHits();
+            Map<String, Object> content = new HashMap<>();
+            content.put(Constants.COUNT, totalHits);
+            content.put(Constants.RESULT, records);
             response.put(Constants.STATUS, "success");
-            response.put(Constants.COUNT, totalHits);
-            response.put(Constants.DATA, records);
+            response.put(Constants.DATA, content);
 
             return response;
 
