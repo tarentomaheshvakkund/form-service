@@ -3,10 +3,14 @@ package com.tarento.formservice.utils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.util.Map;
 
 public class ResponseGenerator {
 
-	private static ObjectMapper objectMapper = new ObjectMapper();
+	private static final ObjectMapper objectMapper = new ObjectMapper();
 
 	public static String failureResponse() throws JsonProcessingException {
 		ObjectNode response = objectMapper.createObjectNode();
@@ -75,4 +79,48 @@ public class ResponseGenerator {
 
 		return JSONObjectUtil.getJsonString(objectMapper, actualResponse);
 	}
+
+	public static ObjectNode successResponseV2(Object data) {
+		ObjectNode response = objectMapper.createObjectNode();
+		ObjectNode status = objectMapper.createObjectNode();
+
+		status.put(JsonKey.STATUS_CODE, ResponseCodeV2.SUCCESS.getErrorCode());
+		status.put(JsonKey.STATUS_MESSAGE, ResponseCodeV2.SUCCESS.getErrorMessage());
+		status.put(JsonKey.ERROR_MESSAGE, "");
+
+		response.set(JsonKey.STATUS, status);
+		response.set(JsonKey.RESPONSE_DATA, objectMapper.valueToTree(data));
+
+		return response;
+	}
+
+	public static ObjectNode failureResponseV2(ResponseCodeV2 code, String message) {
+		ObjectNode response = objectMapper.createObjectNode();
+		ObjectNode status = objectMapper.createObjectNode();
+
+		status.put(JsonKey.STATUS_CODE, code.getErrorCode());
+		status.put(JsonKey.STATUS_MESSAGE, code.getErrorMessage());
+		status.put(JsonKey.ERROR_MESSAGE, message);
+
+		response.set(JsonKey.STATUS, status);
+
+		return response;
+	}
+
+	public static ResponseEntity<ObjectNode> buildResponse(Map<String, Object> response) {
+		if (response != null && Constants.ResponseCodes.SUCCESS.equals(response.get(Constants.STATUS))) {
+			return ResponseEntity.ok(successResponseV2(response.get(Constants.DATA)));
+		} else {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(failureResponseV2(
+							ResponseCodeV2.INTERNAL_SERVER_ERROR,
+							response != null ? (String) response.get(Constants.MESSAGE) : Constants.ResponseMessages.ERROR_MESSAGE));
+		}
+	}
+
+	public static ResponseEntity<ObjectNode> badRequest(String message) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body(failureResponseV2(ResponseCodeV2.VALIDATION_ERROR, message));
+	}
+
 }

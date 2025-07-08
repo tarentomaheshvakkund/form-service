@@ -86,6 +86,7 @@ public interface Constants {
 		static final String TITLE_MISSING = "Form title is missing";
 		static final String FIELD_MISSING = "Form fields is missing";
 		static final String FIELD_NAME_MISSING = "Field name is missing";
+		static final String FIELD_ID_MISSING = "Field id is missing";
 		static final String FIELD_ORDER_MISSING = "Check field order";
 		static final String CLIENT_VERSION_MISSING = "Client version is missing";
 
@@ -97,6 +98,7 @@ public interface Constants {
 		static final String SURVEY_REJECTED = "Rejected";
 		static final String SURVEY_SUBMITTED = "Submitted";
 		static final String FORM_RESPONSE_EMPTY = "Form response is empty";
+		static final String INVALID_USER_ID = "Invalid userId";
 	}
 
 	static final String HTTP = "https://";
@@ -142,6 +144,13 @@ public interface Constants {
 	public static final String DATA = "data";
 	public static final String ORDER = "order";
 	public static final String DESC = "DESC";
+	public static final String FETCH_RESULT_CONSTANT = ".fetchResult:";
+	public static final String URI_CONSTANT = "URI: ";
+	public static final String REQUEST_CONSTANT = "Request: ";
+	public static final String RESPONSE_CONSTANT = "Response: ";
+	public static final String RESULT = "result";
+	public static final String RESPONSE = "response";
+	public static final String MESSAGE = "message";
 
 
 

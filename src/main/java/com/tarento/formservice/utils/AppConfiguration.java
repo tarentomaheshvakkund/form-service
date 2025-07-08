@@ -116,6 +116,12 @@ public class AppConfiguration {
 
 	@Value("${max.allowed.form.fields.size}")
 	private String maxAllowedFormFieldsSize;
+
+	@Value("${learner.service.url}")
+	private String learnerServiceUrl;
+
+	@Value("${user.read.path}")
+	private String userReadPath;
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
@@ -387,5 +393,21 @@ public class AppConfiguration {
 
 	public void setMaxAllowedFormFieldsSize(String maxAllowedFormFieldsSize) {
 		this.maxAllowedFormFieldsSize = maxAllowedFormFieldsSize;
+	}
+
+	public String getLearnerServiceUrl() {
+		return learnerServiceUrl;
+	}
+
+	public void setLearnerServiceUrl(String learnerServiceUrl) {
+		this.learnerServiceUrl = learnerServiceUrl;
+	}
+
+	public String getUserReadPath() {
+		return userReadPath;
+	}
+
+	public void setUserReadPath(String userReadPath) {
+		this.userReadPath = userReadPath;
 	}
 }

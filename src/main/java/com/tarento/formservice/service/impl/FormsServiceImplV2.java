@@ -11,12 +11,7 @@ import com.tarento.formservice.service.FormsServiceV2;
 import com.tarento.formservice.utils.AppConfiguration;
 import com.tarento.formservice.utils.Constants;
 import org.apache.commons.collections.MapUtils;
-import org.apache.http.HttpHost;
-import org.apache.http.auth.AuthScope;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.impl.client.BasicCredentialsProvider;
-import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
+import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.action.bulk.BulkRequest;
 import org.elasticsearch.action.bulk.BulkResponse;
 import org.elasticsearch.action.delete.DeleteRequest;
@@ -26,11 +21,8 @@ import org.elasticsearch.action.search.SearchRequest;
 import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.action.update.UpdateRequest;
 import org.elasticsearch.client.RequestOptions;
-import org.elasticsearch.client.RestClient;
-import org.elasticsearch.client.RestClientBuilder;
 import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.common.unit.TimeValue;
-import org.elasticsearch.common.xcontent.XContentFactory;
 import org.elasticsearch.common.xcontent.XContentType;
 import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.MultiMatchQueryBuilder;
@@ -61,76 +53,111 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
     @Autowired
     ElasticSearchRepository elasticsearchRepo;
+
+    @Autowired
     private RestHighLevelClient client;
 
-    public Map<String, Object> createForm(FormRequest request, String userId) throws IOException {
-        String objectId = UUID.randomUUID().toString();
-        String formId = String.valueOf(System.currentTimeMillis());
-        List<FieldMeta> fields = request.getFields();
+    public Map<String, Object> createForm(FormRequest request, String userId) {
         Map<String, Object> responseData = new HashMap<>();
+        Map<String, Object> data = new HashMap<>();
 
-        if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSize())) {
-            throw new IllegalArgumentException("Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSize());
-        }
-        // Create and index the main form document
-        FormDocument formDoc = FormDocument.builder()
-                .contextType(Constants.FORM)
-                .formId(formId)
-                .title(request.getTitle())
-                .status(Constants.PUBLISH)
-                .version(1F)
-                .clientVersion(request.getClientVersion())
-                .createdDate(new Date().getTime())
-                .createdBy(userId)
-                .meta(request.getMeta())
-                .build();
+        try {
+            String objectId = UUID.randomUUID().toString();
+            String formId = String.valueOf(System.currentTimeMillis());
+            List<FieldMeta> fields = request.getFields();
 
-        addAdditionalMandatoryFormFields(formDoc);
-        elasticsearchRepo.writeDatatoElastic(formDoc, objectId, appConfig.getFormIndexV2());
+            if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSize())) {
+                throw new IllegalArgumentException("Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSize());
+            }
 
-        // Prepare bulk question documents
-        BulkRequest bulkRequest = new BulkRequest();
-        Gson gson = new Gson();
-
-        for (FieldMeta field : fields) {
-            String objId = UUID.randomUUID().toString();
-            FieldDocument fieldDocument = FieldDocument.builder()
+            // Create and index the main form document
+            FormDocument formDoc = FormDocument.builder()
+                    .contextType(Constants.FORM)
                     .formId(formId)
-                    .contextType(field.getContextType())
-                    .refApi(field.getRefApi())
-                    .logicalGroupCode(field.getLogicalGroupCode())
-                    .name(field.getName())
-                    .fieldType(field.getFieldType())
-                    .order(field.getOrder())
-                    .isRequired(field.getIsRequired())
-                    .notApplicable(field.getNotApplicable())
-                    .sectionId(field.getSectionId())
-                    .parentId(field.getParentId())
-                    .hidden(field.getHidden())
-                    .values(field.getValues())
+                    .title(request.getTitle())
+                    .status(Constants.PUBLISH)
+                    .version(1F)
+                    .clientVersion(request.getClientVersion())
+                    .createdDate(new Date().getTime())
+                    .createdBy(userId)
+                    .meta(request.getMeta())
                     .build();
 
-            IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2())
-                    .id(objId)
-                    .source(gson.toJson(fieldDocument), XContentType.JSON)
-                    .type(Constants.DOC_TYPE);
+            addAdditionalMandatoryFormFields(formDoc);
 
-            bulkRequest.add(indexRequest);
+            Boolean formSaveResponse = elasticsearchRepo.writeDatatoElastic(formDoc, objectId, appConfig.getFormIndexV2());
+            if (Boolean.FALSE.equals(formSaveResponse)) {
+                LOGGER.error("Error while saving the form metadata");
+                responseData.put(Constants.STATUS, "failure");
+                responseData.put("message", "Failed to save form metadata to DB.");
+                return responseData;
+            }
+
+            // Prepare bulk question documents
+            BulkRequest bulkRequest = new BulkRequest();
+            Gson gson = new Gson();
+
+            for (FieldMeta field : fields) {
+                String objId = UUID.randomUUID().toString();
+                FieldDocument fieldDocument = FieldDocument.builder()
+                        .formId(formId)
+                        .contextType(field.getContextType())
+                        .refApi(field.getRefApi())
+                        .logicalGroupCode(field.getLogicalGroupCode())
+                        .name(field.getName())
+                        .fieldType(field.getFieldType())
+                        .order(field.getOrder())
+                        .isRequired(field.getIsRequired())
+                        .notApplicable(field.getNotApplicable())
+                        .sectionId(field.getSectionId())
+                        .parentId(field.getParentId())
+                        .hidden(field.getHidden())
+                        .values(field.getValues())
+                        .build();
+
+                IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2())
+                        .id(objId)
+                        .source(gson.toJson(fieldDocument), XContentType.JSON)
+                        .type(Constants.DOC_TYPE);
+
+                bulkRequest.add(indexRequest);
+            }
+
+            // Bulk insert all question docs
+            BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
+            if (bulkResponse.hasFailures()) {
+                LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
+                responseData.put(Constants.STATUS, "failure");
+                responseData.put("message", "Error while saving the form fields to DB.");
+                return responseData;
+            }
+
+            LOGGER.info("Form and {} fields indexed successfully.", fields.size());
+            data.put(Constants.FORM_ID, formId);
+            data.put("formObjectId", objectId);
+            data.put("totalFields", fields.size());
+            responseData.put(Constants.DATA, data);
+            responseData.put(Constants.STATUS, "success");
+            return responseData;
+
+        } catch (IllegalArgumentException e) {
+            LOGGER.error("Validation error while creating form: {}", e.getMessage(), e);
+            responseData.put(Constants.STATUS, "failure");
+            responseData.put(Constants.MESSAGE, e.getMessage());
+            return responseData;
+
+        } catch (ElasticsearchException e) {
+            LOGGER.error("Elasticsearch error while creating form: {}", e.getDetailedMessage(), e);
+            responseData.put(Constants.STATUS, "failure");
+            responseData.put(Constants.MESSAGE, "Elasticsearch error: " + e.getDetailedMessage());
+            return responseData;
+
+        } catch (Exception e) {
+            LOGGER.error("Unexpected error while creating form: {}", e.getMessage(), e);
+            responseData.put(Constants.STATUS, "failure");
+            responseData.put(Constants.MESSAGE, "Unexpected error: " + e.getMessage());
+            return responseData;
         }
-
-        // Bulk insert all question docs
-        client = connectToElasticSearch();
-        BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
-        if (bulkResponse.hasFailures()) {
-            LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
-            return null;
-        }
-
-        LOGGER.info("Form and {} fields indexed successfully.", fields.size());
-        responseData.put(Constants.FORM_ID, formId);
-        responseData.put("formObjectId", objectId);
-        responseData.put("totalFields", fields.size());
-        return responseData;
     }
 
     private void addAdditionalMandatoryFormFields(FormDocument newForm) {
@@ -148,136 +175,135 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
     public Map<String, Object> updateForm(FormRequest request, String userId) throws IOException {
         String formId = request.getFormId();
+        String formObjectId = request.getId();
         List<FieldMeta> fields = request.getFields();
+        Map<String, Object> data = new HashMap<>();
         Map<String, Object> responseData = new HashMap<>();
 
-        if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSize())) {
-            throw new IllegalArgumentException("Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSize());
-        }
 
-        Gson gson = new Gson();
-        client = connectToElasticSearch();
-        // 1️⃣ Fetch all existing questions for this formId
-        SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndexV2());
-        searchRequest.source(new SearchSourceBuilder()
-                .query(QueryBuilders.boolQuery()
-                        .must(QueryBuilders.termQuery(Constants.FORM_ID, formId)))
-                .size(1000) // adjust as needed
-                .fetchSource(false)
-        );
-
-        SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
-
-        Set<String> existingQuestionIds = Arrays.stream(searchResponse.getHits().getHits())
-                .filter(hit -> {
-                    Map<String, Object> source = hit.getSourceAsMap();
-                    // Keep the hit ONLY if contextType is NOT "form"
-                    return !Constants.FORM.equalsIgnoreCase((String) source.get(Constants.CONTEXT_TYPE));
-                })
-                .map(SearchHit::getId)
-                .collect(Collectors.toSet());
-
-        // 2️⃣ Prepare bulk operations
-        BulkRequest bulkRequest = new BulkRequest();
-        Set<String> incomingQuestionIds = new HashSet<>();
-
-        for (FieldMeta field : fields) {
-            String fieldId = field.getId();
-
-            // If no ID, generate a new UUID
-            if (StringUtils.isEmpty(fieldId)) {
-                fieldId = UUID.randomUUID().toString();
+        try {
+            if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSize())) {
+                throw new IllegalArgumentException("Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSize());
             }
-            incomingQuestionIds.add(fieldId);
 
-            FieldDocument fieldDocument = FieldDocument.builder()
-                    .formId(formId)
-                    .contextType(field.getContextType())
-                    .refApi(field.getRefApi())
-                    .logicalGroupCode(field.getLogicalGroupCode())
-                    .name(field.getName())
-                    .fieldType(field.getFieldType())
-                    .order(field.getOrder())
-                    .isRequired(field.getIsRequired())
-                    .notApplicable(field.getNotApplicable())
-                    .sectionId(field.getSectionId())
-                    .parentId(field.getParentId())
-                    .hidden(field.getHidden())
-                    .values(field.getValues())
-                    .build();
+            // 1️⃣ Fetch all existing questions for this formId
+            SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndexV2());
+            searchRequest.source(new SearchSourceBuilder()
+                    .query(QueryBuilders.boolQuery()
+                            .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
+                            .mustNot(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM)))
+                    .size(1000) // adjust as needed
+                    .fetchSource(false)
+            );
 
-            if (existingQuestionIds.contains(fieldId)) {
-                // ✅ Update existing
-                Map<String, Object> docMap = gson.fromJson(gson.toJson(fieldDocument), Map.class);
-                UpdateRequest updateRequest = new UpdateRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, fieldId)
-                        .doc(docMap)
-                        .docAsUpsert(false);
-                bulkRequest.add(updateRequest);
-            } else {
-                // ✅ Create new
-                IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, fieldId)
-                        .source(gson.toJson(fieldDocument), XContentType.JSON);
-                bulkRequest.add(indexRequest);
+            SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
+
+            Set<String> existingQuestionIds = Arrays.stream(searchResponse.getHits().getHits())
+                    .map(SearchHit::getId)
+                    .collect(Collectors.toSet());
+            LOGGER.info("Found IDs {} for the form: {}", existingQuestionIds, formId);
+
+            // 2️⃣ Prepare bulk operations
+            BulkRequest bulkRequest = new BulkRequest();
+            Set<String> incomingQuestionIds = new HashSet<>();
+
+            for (FieldMeta field : fields) {
+                String fieldId = field.getId();
+
+                // If no ID, generate a new UUID
+                if (StringUtils.isEmpty(fieldId)) {
+                    fieldId = UUID.randomUUID().toString();
+                }
+                incomingQuestionIds.add(fieldId);
+
+                FieldDocument fieldDocument = FieldDocument.builder()
+                        .formId(formId)
+                        .contextType(field.getContextType())
+                        .refApi(field.getRefApi())
+                        .logicalGroupCode(field.getLogicalGroupCode())
+                        .name(field.getName())
+                        .fieldType(field.getFieldType())
+                        .order(field.getOrder())
+                        .isRequired(field.getIsRequired())
+                        .notApplicable(field.getNotApplicable())
+                        .sectionId(field.getSectionId())
+                        .parentId(field.getParentId())
+                        .hidden(field.getHidden())
+                        .values(field.getValues())
+                        .build();
+
+                Map<String, Object> docMap = objectMapper.convertValue(fieldDocument, new TypeReference<Map<String, Object>>() {
+                });
+                docMap.entrySet().removeIf(e -> e.getValue() == null);
+                if (existingQuestionIds.contains(fieldId)) {
+                    // ✅ Update existing
+                    UpdateRequest updateRequest = new UpdateRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, fieldId)
+                            .doc(docMap)
+                            .docAsUpsert(false);
+                    bulkRequest.add(updateRequest);
+                } else {
+                    // ✅ Create new
+                    IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, fieldId)
+                            .source(docMap);
+                    bulkRequest.add(indexRequest);
+                }
             }
-        }
 
-        // 3️⃣ Delete any stale questions
-        Set<String> idsToDelete = new HashSet<>(existingQuestionIds);
-        idsToDelete.removeAll(incomingQuestionIds);
+            // 3️⃣ Delete any stale questions
+            Set<String> idsToDelete = new HashSet<>(existingQuestionIds);
+            idsToDelete.removeAll(incomingQuestionIds);
 
-        for (String idToDelete : idsToDelete) {
-            DeleteRequest deleteRequest = new DeleteRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, idToDelete);
-            bulkRequest.add(deleteRequest);
-        }
-
-        // 4️⃣ Execute bulk
-        BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
-        if (bulkResponse.hasFailures()) {
-            LOGGER.error("Bulk operation failed: {}", bulkResponse.buildFailureMessage());
-            throw new IOException("Bulk update of questions failed.");
-        }
-
-        // 5️⃣ Update the main form document
-        UpdateRequest formUpdateRequest = new UpdateRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, formId)
-                .doc(XContentFactory.jsonBuilder()
-                        .startObject()
-                        .field(Constants.TITLE, request.getTitle())
-                        .field(Constants.META, request.getMeta())
-                        .field(Constants.MANDATORY_FIELDS, request.getMandatoryFields())
-                        .field(Constants.CLIENT_VERSION, request.getClientVersion())
-                        .field(Constants.UPDATED_DATE, new Date().getTime())
-                        .field(Constants.UPDATED_BY, userId)
-                        .endObject())
-                .docAsUpsert(false);
-
-        client.update(formUpdateRequest, RequestOptions.DEFAULT);
-
-        // 6️⃣ Build response
-        responseData.put(Constants.FORM_ID, formId);
-        responseData.put("createdOrUpdatedFieldsCount", incomingQuestionIds.size());
-        responseData.put("deletedFieldsCount", idsToDelete.size());
-        responseData.put("message", "Form updated successfully.");
-
-        LOGGER.info("Form {} updated: {} created/updated, {} deleted.",
-                formId, incomingQuestionIds.size(), idsToDelete.size());
-
-        return responseData;
-    }
-
-
-    private RestHighLevelClient connectToElasticSearch() {
-        final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-        credentialsProvider.setCredentials(AuthScope.ANY,
-                new UsernamePasswordCredentials(appConfig.getElasticUsername(), appConfig.getElasticPassword()));
-
-        RestClientBuilder.HttpClientConfigCallback httpClientConfigCallback = new RestClientBuilder.HttpClientConfigCallback() {
-            @Override
-            public HttpAsyncClientBuilder customizeHttpClient(HttpAsyncClientBuilder httpClientBuilder) {
-                return httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
+            for (String idToDelete : idsToDelete) {
+                DeleteRequest deleteRequest = new DeleteRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, idToDelete);
+                bulkRequest.add(deleteRequest);
             }
-        };
-        return new RestHighLevelClient(
-                RestClient.builder(new HttpHost(appConfig.getElasticHostName(), appConfig.getElasticPort())));
+
+            // 4️⃣ Execute bulk
+            BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
+            if (bulkResponse.hasFailures()) {
+                LOGGER.error("Bulk operation failed: {}", bulkResponse.buildFailureMessage());
+                responseData.put(Constants.STATUS, "failure");
+                responseData.put(Constants.MESSAGE, "Bulk operation failed: " + bulkResponse.buildFailureMessage());
+                return responseData;
+            }
+
+            // 1️⃣ Create a Map representing the fields you want to update
+            Map<String, Object> updateFields = new HashMap<>();
+            updateFields.put(Constants.TITLE, request.getTitle());
+            updateFields.put(Constants.META, request.getMeta());
+            updateFields.put(Constants.MANDATORY_FIELDS, request.getMandatoryFields());
+            updateFields.put(Constants.CLIENT_VERSION, request.getClientVersion());
+            updateFields.put(Constants.UPDATED_DATE, new Date().getTime());
+            updateFields.put(Constants.UPDATED_BY, userId);
+
+            // 2️⃣ Serialize to JSON string
+            String json = objectMapper.writeValueAsString(updateFields);
+
+            // 3️⃣ Build the UpdateRequest using JSON source
+            UpdateRequest formUpdateRequest = new UpdateRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, formObjectId)
+                    .doc(json, XContentType.JSON)
+                    .docAsUpsert(false);
+
+            // 4️⃣ Execute the update
+            client.update(formUpdateRequest, RequestOptions.DEFAULT);
+
+            // 6️⃣ Build response
+            data.put(Constants.FORM_ID, formId);
+            data.put("createdOrUpdatedFieldsCount", incomingQuestionIds.size());
+            data.put("deletedFieldsCount", idsToDelete.size());
+            responseData.put(Constants.DATA, data);
+            responseData.put(Constants.STATUS, "success");
+
+            LOGGER.info("Form {} updated: {} created/updated, {} deleted.",
+                    formId, incomingQuestionIds.size(), idsToDelete.size());
+
+            return responseData;
+        } catch (Exception e) {
+            LOGGER.error("Unexpected error while updating form: {}", e.getMessage(), e);
+            responseData.put(Constants.STATUS, "failure");
+            responseData.put(Constants.MESSAGE, "Unexpected error: " + e.getMessage());
+            return responseData;
+        }
     }
 
     public Map<String, Object> getFormById(String formId) {
@@ -316,16 +342,23 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             if (formMetadata == null) {
                 responseData.put(Constants.STATUS, "success");
-                responseData.put("message", "Form not found for formId: " + formId);
+                responseData.put(Constants.MESSAGE, "Form not found for formId: " + formId);
                 return responseData;
             }
 
             // Sort questions
             List<Map<String, Object>> sortedFields = fields.stream()
-                    .sorted(Comparator.comparingInt(f -> (Integer) f.getOrDefault("order", 0)))
+                    .sorted(Comparator.comparingInt(field -> {
+                        Object orderObj = field.get("order");
+                        if (orderObj instanceof Number) {
+                            return ((Number) orderObj).intValue();
+                        }
+                        return 0; // or throw, or other default
+                    }))
                     .collect(Collectors.toList());
             data.put(Constants.FORM_ID, formMetadata.get(Constants.FORM_ID));
             data.put(Constants.ID, formMetadata.get(Constants.ID));
+            data.put(Constants.CONTEXT_TYPE, formMetadata.get(Constants.CONTEXT_TYPE));
             data.put(Constants.TITLE, formMetadata.get(Constants.TITLE));
             data.put(Constants.STATUS, formMetadata.get(Constants.STATUS));
             data.put(Constants.VERSION, formMetadata.get(Constants.VERSION));
@@ -339,7 +372,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             data.put(Constants.META, formMetadata.getOrDefault(Constants.META, Collections.emptyList()));
 
             responseData.put(Constants.STATUS, "success");
-            responseData.put("message", "Form fetched successfully.");
+            responseData.put(Constants.MESSAGE, "Form fetched successfully.");
             responseData.put(Constants.DATA, data);
 
 
@@ -347,38 +380,36 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         } catch (Exception e) {
             LOGGER.error("Error fetching form by id {}: {}", formId, e.getMessage(), e);
-            responseData.put("status", "failure");
-            responseData.put("message", "An error occurred while fetching the form: " + e.getMessage());
+            responseData.put(Constants.STATUS, "failure");
+            responseData.put(Constants.MESSAGE, "An error occurred while fetching the form: " + e.getMessage());
             return responseData;
         }
     }
 
     public Map<String, Object> searchForms(SearchCriteria criteria) {
         Map<String, Object> response = new HashMap<>();
-        RestHighLevelClient client = null;
 
         try {
             if (criteria == null) {
-                throw new IllegalArgumentException("SearchCriteria cannot be null");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "SearchCriteria cannot be null");
+                return response;
             }
             if (appConfig == null || appConfig.getFormIndexV2() == null) {
-                throw new IllegalStateException("Elasticsearch configuration is missing");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Elasticsearch configuration is missing");
+                return response;
             }
 
-            client = connectToElasticSearch();
-
-            // Step 1: Build query for forms (contextType = form)
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
 
-            // If "query" text is provided
             if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
                 queryBuilder.must(QueryBuilders.multiMatchQuery(criteria.getQuery())
                         .field(Constants.TITLE)
                         .type(MultiMatchQueryBuilder.Type.BEST_FIELDS));
             }
 
-            // Apply filters
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
                     if (entry.getValue() instanceof String) {
@@ -394,14 +425,17 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 }
             }
 
-            // Enforce pagination constraints
             int page = (criteria.getPage() != null && criteria.getPage() >= 0) ? criteria.getPage() : 0;
             if (page > Integer.parseInt(appConfig.getMaxAllowedPage())) {
-                throw new IllegalArgumentException("Maximum allowed page number is " + appConfig.getMaxAllowedPage());
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Maximum allowed page number is " + appConfig.getMaxAllowedPage());
+                return response;
             }
             int size = (criteria.getSize() != null && criteria.getSize() > 0) ? criteria.getSize() : 10;
             if (size > Integer.parseInt(appConfig.getMaxAllowedPageSize())) {
-                throw new IllegalArgumentException("Maximum allowed page size is " + appConfig.getMaxAllowedPageSize());
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Maximum allowed page size is " + appConfig.getMaxAllowedPageSize());
+                return response;
             }
             int from = page * size;
 
@@ -413,7 +447,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .size(size)
                     .timeout(new TimeValue(30, TimeUnit.SECONDS));
 
-            // _source filtering
             if (criteria.getFields() != null && !criteria.getFields().isEmpty()) {
                 List<String> formFields = criteria.getFields().stream()
                         .filter(f -> !Constants.FIELDS.equals(f))
@@ -432,7 +465,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
 
-            // Collect form metadata
             List<Map<String, Object>> forms = new ArrayList<>();
             Set<String> formIds = new HashSet<>();
 
@@ -445,16 +477,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 forms.add(formResponse);
             }
 
-            // Determine whether fields are requested
             boolean includeFields = criteria.getFields() == null || criteria.getFields().contains(Constants.FIELDS);
 
-            // If fields are required, fetch all in batch
             Map<String, List<Map<String, Object>>> formFieldsMap = Collections.emptyMap();
             if (includeFields && !formIds.isEmpty()) {
                 formFieldsMap = fetchAllFieldsForForms(client, formIds);
             }
 
-            // Merge fields into forms
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
                 if (includeFields) {
@@ -464,22 +493,19 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 }
                 finalResults.add(form);
             }
-
+            Map<String, Object> content = new HashMap<>();
+            content.put(Constants.COUNT, searchResponse.getHits().getTotalHits());
+            content.put(Constants.RESULT, finalResults);
+            response.put(Constants.STATUS, "success");
             response.put(Constants.COUNT, searchResponse.getHits().getTotalHits());
-            response.put(Constants.DATA, finalResults);
+            response.put(Constants.DATA, content);
             return response;
 
         } catch (Exception e) {
             LOGGER.error("Error while fetching forms", e);
-            throw new RuntimeException("Error during Elasticsearch search: " + e.getMessage(), e);
-        } finally {
-            if (client != null) {
-                try {
-                    client.close();
-                } catch (IOException ioe) {
-                    LOGGER.warn("Error closing Elasticsearch client", ioe);
-                }
-            }
+            response.put(Constants.STATUS, "failure");
+            response.put("errorMessage", "Error during Elasticsearch search: " + e.getMessage());
+            return response;
         }
     }
 
@@ -514,14 +540,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
     public Map<String, Object> submitForm(FormSubmissionRequest request, String userId) {
         Map<String, Object> responseMap = new HashMap<>();
+        Map<String, Object> data = new HashMap<>();
 
         try {
             // 1️⃣ Determine status: use provided or default to SUBMITTED
             String status = StringUtils.isEmpty(request.getStatus())
                     ? "SUBMITTED" : request.getStatus().toUpperCase();
-
-            // 2️⃣ Get Elasticsearch client
-            RestHighLevelClient client = connectToElasticSearch();
 
             // 3️⃣ Build the form submission document
             FormSubmissionDocument submission = FormSubmissionDocument.builder()
@@ -531,71 +555,48 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .createdBy(userId)
                     .createdDate(new Date())
                     .responses(request.getResponses())
-                    .submissionMeta(buildSubmissionMeta(request))
+                    .submissionMeta(request.getSubmissionMeta())
                     .build();
-
-            // 4️⃣ Serialize to JSON
-            ObjectMapper mapper = new ObjectMapper();
-            String json = mapper.writeValueAsString(submission);
 
             // 5️⃣ Prepare and execute IndexRequest
             String docId = null;
             Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId);
             if (MapUtils.isNotEmpty(existingSubmission)) {
                 docId = existingSubmission.get(Constants.DOC_ID).toString();
+                submission.setUpdatedBy(userId);
+                submission.setUpdatedDate(new Date());
             } else {
                 docId = UUID.randomUUID().toString();
             }
+            String json = objectMapper.writeValueAsString(submission);
             IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
                     .source(json, XContentType.JSON);
 
             IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
 
             // 6️⃣ Return response
+            data.put("documentId", esResponse.getId());
+            data.put(Constants.FORM_ID, request.getFormId());
+            data.put("savedStatus", status);
+            data.put("responsesCount", request.getResponses() != null ? request.getResponses().size() : 0);
+            responseMap.put(Constants.DATA, data);
             responseMap.put(Constants.STATUS, "success");
-            responseMap.put("message", "Form submitted successfully");
-            responseMap.put("documentId", esResponse.getId());
-            responseMap.put(Constants.FORM_ID, request.getFormId());
-            responseMap.put("savedStatus", status);
-            responseMap.put("responsesCount", request.getResponses() != null ? request.getResponses().size() : 0);
+            responseMap.put(Constants.MESSAGE, "Form submitted successfully");
 
             LOGGER.info("Form submission [{}] saved successfully. Doc ID: {}", request.getFormId(), esResponse.getId());
             return responseMap;
 
         } catch (Exception e) {
             LOGGER.error("Error while submitting form: {}", e.getMessage(), e);
-            responseMap.put("status", "failure");
-            responseMap.put("message", "Error while submitting form: " + e.getMessage());
+            responseMap.put(Constants.STATUS, "failure");
+            responseMap.put(Constants.MESSAGE, "Error while submitting form: " + e.getMessage());
             return responseMap;
         }
     }
 
-    private Map<String, Object> buildSubmissionMeta(FormSubmissionRequest request) {
-        Map<String, Object> metaMap = new HashMap<>();
-
-        // Add meta key-values
-        if (request.getMeta() != null) {
-            for (Meta meta : request.getMeta()) {
-                if (meta.getKey() != null && !meta.getKey().isEmpty()) {
-                    metaMap.put(meta.getKey(), meta.getValue());
-                }
-            }
-        }
-
-        // Optionally add infoObject if you want
-        if (request.getInfoObject() != null) {
-            metaMap.put("infoObject", request.getInfoObject());
-        }
-
-        return metaMap;
-    }
-
     public Map<String, Object> getUserSavedForm(String formId, String status, String userId) {
         Map<String, Object> response = new HashMap<>();
-        RestHighLevelClient client = null;
-
         try {
-            client = connectToElasticSearch();
 
             // 🔍 Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
@@ -633,18 +634,15 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         } catch (Exception e) {
             LOGGER.error("Error fetching saved form for formId [{}] and user [{}]: {}", formId, userId, e.getMessage(), e);
-            response.put("status", "failure");
-            response.put("message", "Error fetching saved form: " + e.getMessage());
+            response.put(Constants.STATUS, "failure");
+            response.put(Constants.MESSAGE, "Error fetching saved form: " + e.getMessage());
             return response;
         }
     }
 
     public Map<String, Object> getAllApplications(String formId) {
         Map<String, Object> response = new HashMap<>();
-        RestHighLevelClient client = null;
-
         try {
-            client = connectToElasticSearch();
 
             // 🔍 Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
@@ -682,7 +680,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         } catch (Exception e) {
             LOGGER.error("Error fetching saved form for formId [{}] and user [{}]: {}", formId, e.getMessage(), e);
-            response.put("status", "failure");
+            response.put(Constants.STATUS, "failure");
             response.put("message", "Error fetching saved form: " + e.getMessage());
             return response;
         }
@@ -690,21 +688,20 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
     public Map<String, Object> searchUserFeedbackForms(SearchCriteria criteria) {
         Map<String, Object> response = new HashMap<>();
-        RestHighLevelClient client = null;
-
         try {
             if (criteria == null) {
-                throw new IllegalArgumentException("SearchCriteria cannot be null");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "SearchCriteria cannot be null");
+                return response;
             }
             if (appConfig == null || appConfig.getFormDataIndexV2() == null) {
-                throw new IllegalStateException("Elasticsearch configuration is missing");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Elasticsearch configuration is missing");
+                return response;
             }
-
-            client = connectToElasticSearch();
 
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery();
 
-            // Filters
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
                     if (entry.getValue() instanceof String) {
@@ -720,33 +717,34 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 }
             }
 
-            // Pagination
             int page = (criteria.getPage() != null && criteria.getPage() >= 0) ? criteria.getPage() : 0;
             if (page > Integer.parseInt(appConfig.getMaxAllowedPage())) {
-                throw new IllegalArgumentException("Maximum page number exceeded (max = 10,000).");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Maximum page number exceeded (max = " + appConfig.getMaxAllowedPage() + ").");
+                return response;
             }
 
             int size = (criteria.getSize() != null && criteria.getSize() > 0) ? criteria.getSize() : 20;
             if (size > Integer.parseInt(appConfig.getMaxAllowedPageSize())) {
-                throw new IllegalArgumentException("Maximum page size exceeded (max = 100).");
+                response.put(Constants.STATUS, "failure");
+                response.put(Constants.MESSAGE, "Maximum page size exceeded (max = " + appConfig.getMaxAllowedPageSize() + ").");
+                return response;
             }
 
             int from = page * size;
 
-            // Sorting
             SortOrder sortOrder = "DESC".equalsIgnoreCase(criteria.getSortOrder()) ? SortOrder.DESC : SortOrder.ASC;
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(queryBuilder)
                     .from(from)
                     .size(size)
-                    .timeout(new TimeValue(5, TimeUnit.SECONDS)); // ⏳ Add timeout
+                    .timeout(new TimeValue(5, TimeUnit.SECONDS));
 
             if (criteria.getSortBy() != null && !criteria.getSortBy().isEmpty()) {
                 sourceBuilder.sort(criteria.getSortBy(), sortOrder);
             }
 
-            // Source filtering if needed
             if (criteria.getFields() != null && !criteria.getFields().isEmpty()) {
                 sourceBuilder.fetchSource(criteria.getFields().toArray(new String[0]), null);
             }
@@ -763,6 +761,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             long totalHits = hits.getTotalHits();
+            response.put(Constants.STATUS, "success");
             response.put(Constants.COUNT, totalHits);
             response.put(Constants.DATA, records);
 
@@ -770,24 +769,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         } catch (Exception e) {
             LOGGER.error("Error while fetching the records", e);
-            throw new RuntimeException("Error during Elasticsearch search: " + e.getMessage(), e);
-        } finally {
-            if (client != null) {
-                try {
-                    client.close();
-                } catch (IOException ioe) {
-                    LOGGER.warn("Error closing Elasticsearch client", ioe);
-                }
-            }
+            response.put(Constants.STATUS, "failure");
+            response.put(Constants.MESSAGE, "Error during Elasticsearch search: " + e.getMessage());
+            return response;
         }
     }
 
     private Map<String, Object> isFormSubmissionExist(String formId, String userId) {
-        RestHighLevelClient client = null;
-
         try {
-            client = connectToElasticSearch();
-
             // 🔍 Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
@@ -796,32 +785,28 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
                     .size(1)
-                    .sort(Constants.CREATED_DATE, SortOrder.DESC);
+                    .sort(Constants.CREATED_DATE, SortOrder.DESC)
+                    .fetchSource(true); // get the full _source (more useful)
 
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
                     .source(sourceBuilder);
 
             // 🔍 Execute search
-            SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
-            SearchHits hits = searchResponse.getHits();
+            SearchHits hits = client.search(searchRequest, RequestOptions.DEFAULT).getHits();
 
             if (hits.getTotalHits() == 0) {
                 return null;
             }
-
             SearchHit hit = hits.getAt(0);
-            String docId = hit.getId();
-            String json = hit.getSourceAsString();
-            ObjectMapper mapper = new ObjectMapper();
-            Map<String, Object> response = mapper.readValue(json, new TypeReference<Map<String, Object>>() {
-            });
 
-            response.put(Constants.DOC_ID, docId);
+            // Instead of serializing and deserializing JSON again, just use getSourceAsMap()
+            Map<String, Object> response = hit.getSourceAsMap();
+            response.put(Constants.DOC_ID, hit.getId());
             return response;
 
         } catch (Exception e) {
             LOGGER.error("Error fetching saved form for formId [{}] and user [{}]: {}", formId, userId, e.getMessage(), e);
-            throw new RuntimeException("Error fetching user form submission record: " + e.getMessage(), e);
+            throw new RuntimeException("Error fetching user form submission record", e);
         }
     }
 

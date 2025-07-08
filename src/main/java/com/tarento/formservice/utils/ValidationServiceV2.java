@@ -5,16 +5,15 @@ import com.tarento.formservice.modelsv2.FieldMeta;
 import com.tarento.formservice.modelsv2.FormRequest;
 import com.tarento.formservice.modelsv2.FormSubmissionRequest;
 import com.tarento.formservice.modelsv2.QuestionResponse;
+import com.tarento.formservice.service.UtilityService;
 import org.apache.commons.lang.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class ValidationServiceV2 {
@@ -24,6 +23,9 @@ public class ValidationServiceV2 {
     @Autowired
     AppConfiguration appConfig;
 
+    @Autowired
+    private UtilityService utilityService;
+
     public enum Status {
         DRAFT,
         SUBMITTED,
@@ -31,8 +33,12 @@ public class ValidationServiceV2 {
         UNPUBLISH
     }
 
-    public String validateCreateForm(FormRequest form) throws JsonProcessingException {
+    public String validateCreateForm(FormRequest form, String userId) throws JsonProcessingException {
 
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
         if (form == null) {
             return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
         }
@@ -60,8 +66,12 @@ public class ValidationServiceV2 {
 
     }
 
-    public String validateUpdateForm(FormRequest form) throws JsonProcessingException {
+    public String validateUpdateForm(FormRequest form, String userId) throws JsonProcessingException {
 
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
         if (form == null) {
             return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
         }
@@ -82,6 +92,9 @@ public class ValidationServiceV2 {
         }
         List<Integer> fieldOrders = new ArrayList<>();
         for (FieldMeta field : form.getFields()) {
+            if (StringUtils.isBlank(field.getId())) {
+                return Constants.ResponseMessages.FIELD_ID_MISSING;
+            }
             if (StringUtils.isBlank(field.getName())) {
                 return Constants.ResponseMessages.FIELD_NAME_MISSING;
             }
@@ -98,7 +111,13 @@ public class ValidationServiceV2 {
     }
 
 
-    public String validateSubmittedForm(FormSubmissionRequest submitRequest) {
+    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId) {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+
         if (submitRequest == null) {
             return "Request must not be null";
         }
@@ -158,9 +177,10 @@ public class ValidationServiceV2 {
         }
     }
 
-    public void validateSearchFilters(Map<String, Object> filters) {
+    public String validateSearchFilters(Map<String, Object> filters) {
+
         if (filters == null || filters.isEmpty()) {
-            return;
+            return Constants.ResponseCodes.SUCCESS;
         }
         List<String> allowed = appConfig.getAllowedSearchFiltersKeys();
         List<String> invalidFields = new ArrayList<>();
@@ -170,8 +190,9 @@ public class ValidationServiceV2 {
             }
         }
         if (!invalidFields.isEmpty()) {
-            throw new IllegalArgumentException("Unsupported filter fields: " + String.join(", ", invalidFields));
+            return "Unsupported filter fields: " + String.join(", ", invalidFields);
         }
+        return Constants.ResponseCodes.SUCCESS;
     }
 
 }
