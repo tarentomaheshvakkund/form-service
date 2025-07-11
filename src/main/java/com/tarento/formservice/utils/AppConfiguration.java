@@ -114,14 +114,53 @@ public class AppConfiguration {
 	@Value("${allowed.search.filters.keys}")
 	private String allowedSearchFiltersKeys;
 
-	@Value("${max.allowed.form.fields.size}")
-	private String maxAllowedFormFieldsSize;
+	@Value("${max.allowed.form.fields.size.create}")
+	private String maxAllowedFormFieldsSizeCreate;
 
-	@Value("${learner.service.url}")
-	private String learnerServiceUrl;
+	@Value("${redis.host.name}")
+	private String redisHostName;
 
-	@Value("${user.read.path}")
-	private String userReadPath;
+	@Value("${redis.port}")
+	private String redisPort;
+
+	@Value("${cb.redis.maxIdle}")
+	private Integer redisMaxIdle;
+
+	@Value("${cb.redis.maxTotal}")
+	private Integer redisMaxTotal;
+
+	@Value("${cb.redis.minIdle}")
+	private Integer redisMinIdle;
+
+	@Value("${cb.redis.testOnBorrow}")
+	private Boolean redisTestOnBorrow;
+
+	@Value("${cb.redis.testOnReturn}")
+	private Boolean redisTestOnReturn;
+
+	@Value("${cb.redis.testWhileIdle}")
+	private Boolean redisTestWhileIdle;
+
+	@Value("${cb.redis.minEvictableIdleTimeMillis}")
+	private Long redisMinEvictableIdleTimeMillis;
+
+	@Value("${cb.redis.numTestsPerEvictionRun}")
+	private Integer redisNumTestsPerEvictionRun;
+
+	@Value("${cb.redis.blockWhenExhausted}")
+	private Boolean redisBlockWhenExhausted;
+
+	@Value("${basic.profile.fields}")
+	private String basicProfileFields;
+
+	@Value("${max.allowed.form.fields.size.search}")
+	private String maxAllowedFormFieldsSizeSearch;
+
+	@Value("${get.all.applications.response.size}")
+	private String getAllApplicationsResponseSize;
+
+	@Value("${es.search.timeout}")
+	private String esSearchTimeout;
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
@@ -387,27 +426,16 @@ public class AppConfiguration {
 		this.allowedSearchFiltersKeys = allowedSearchFiltersKeys;
 	}
 
-	public String getMaxAllowedFormFieldsSize() {
-		return maxAllowedFormFieldsSize;
+	public String getMaxAllowedFormFieldsSizeCreate() {
+		return maxAllowedFormFieldsSizeCreate;
 	}
 
-	public void setMaxAllowedFormFieldsSize(String maxAllowedFormFieldsSize) {
-		this.maxAllowedFormFieldsSize = maxAllowedFormFieldsSize;
+	public void setMaxAllowedFormFieldsSizeCreate(String maxAllowedFormFieldsSize) {
+		this.maxAllowedFormFieldsSizeCreate = maxAllowedFormFieldsSizeCreate;
 	}
 
-	public String getLearnerServiceUrl() {
-		return learnerServiceUrl;
+	public List<String> getBasicProfileFields() {
+		return Arrays.asList(basicProfileFields.split(","));
 	}
 
-	public void setLearnerServiceUrl(String learnerServiceUrl) {
-		this.learnerServiceUrl = learnerServiceUrl;
-	}
-
-	public String getUserReadPath() {
-		return userReadPath;
-	}
-
-	public void setUserReadPath(String userReadPath) {
-		this.userReadPath = userReadPath;
-	}
 }

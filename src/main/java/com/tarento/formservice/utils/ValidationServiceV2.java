@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.io.IOException;
 import java.util.*;
 
 @Service
@@ -33,7 +34,7 @@ public class ValidationServiceV2 {
         UNPUBLISH
     }
 
-    public String validateCreateForm(FormRequest form, String userId) throws JsonProcessingException {
+    public String validateCreateForm(FormRequest form, String userId) throws IOException {
 
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (CollectionUtils.isEmpty(userData)) {
@@ -66,7 +67,7 @@ public class ValidationServiceV2 {
 
     }
 
-    public String validateUpdateForm(FormRequest form, String userId) throws JsonProcessingException {
+    public String validateUpdateForm(FormRequest form, String userId) throws IOException {
 
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (CollectionUtils.isEmpty(userData)) {
@@ -111,7 +112,7 @@ public class ValidationServiceV2 {
     }
 
 
-    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId) {
+    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId) throws IOException {
 
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (CollectionUtils.isEmpty(userData)) {

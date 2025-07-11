@@ -1,4 +1,4 @@
-package com.tarento.formservice.config;
+package com.tarento.formservice.config.elastic;
 
 
 import com.tarento.formservice.utils.AppConfiguration;
