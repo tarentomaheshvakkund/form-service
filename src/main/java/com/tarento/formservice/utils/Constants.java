@@ -89,6 +89,17 @@ public interface Constants {
         static final String FIELD_ID_MISSING = "Field id is missing";
         static final String FIELD_ORDER_MISSING = "Check field order";
         static final String CLIENT_VERSION_MISSING = "Client version is missing";
+        static final String FIELD_CONTEXT_TYPE_MISSING = "Field contextType is missing";
+        static final String FIELD_TYPE_MISSING = "Field type is missing";
+        static final String INVALID_FIELD_ORDER = "Invalid field order";
+        static final String INVALID_CLIENT_VERSION = "Invalid client version";
+        static final String SUBMISSION_STATUS_MISSING = "Submission status is missing";
+        static final String INVALID_SUBMISSION_STATUS = "Invalid status. Allowed values: DRAFT, SUBMITTED.";
+        static final String INVALID_USER_RESPONSE = "Invalid response at position: ";
+        static final String QUESTION_TEXT_MISSING = "Question text missing at position: ";
+        static final String ANSWER_MISSING_FOR_QUESTION = "Answer missing for question: ";
+        static final String ANSWER_TYPE_MISSING_FOR_QUESTION = "Answer type missing for question: ";
+        static final String USER_SUBMISSION_RESPONSE_MISSING = "User submission response is missing";
 
         static final String FORM_ID_MISSING = "Form ID is missing";
         static final String USER_ID_MISSING = "User ID is Missing";

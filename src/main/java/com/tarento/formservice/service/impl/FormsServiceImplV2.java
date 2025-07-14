@@ -70,20 +70,22 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
     public ApiResponse createForm(FormRequest request, String userId) {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.createForm", "2.0");
         Map<String, Object> data = new HashMap<>();
+        String formObjectId = UUID.randomUUID().toString();
+        String formId = String.valueOf(System.currentTimeMillis());
+        List<FieldMeta> fields = request.getFields();
 
         try {
-            String formObjectId = UUID.randomUUID().toString();
-            String formId = String.valueOf(System.currentTimeMillis());
-            List<FieldMeta> fields = request.getFields();
-
+            LOGGER.info("Starting createForm for formId={} by userId={}", formId, userId);
             String validation = validationService.validateCreateForm(request, userId);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for formCreation by userId {}: {}", userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
                 return response;
             }
             validationService.validateFormStatus(request);
 
             if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
+                LOGGER.warn("Form field size exceeded. Max allowed: {}, Provided: {}", appConfig.getMaxAllowedFormFieldsSizeCreate(), fields.size());
                 ProjectUtil.errorResponse(response, "Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSizeCreate(), HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -153,11 +155,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 }
                 // Roll back form and successfully indexed fields
                 rollbackFormAndFields(appConfig.getFormIndexV2(), formObjectId, successfullyIndexedFieldIds, client);
+                LOGGER.info("Rollback completed for formId: {}", formId);
                 ProjectUtil.errorResponse(response, "Error while saving the form fields to DB. Partial data was removed.", HttpStatus.INTERNAL_SERVER_ERROR);
                 return response;
             }
 
-            LOGGER.info("Form and {} fields indexed successfully.", fields.size());
+            LOGGER.info("Form created successfully with ID: {} and {} fields", formId, fields.size());
             data.put(Constants.FORM_ID, formId);
             data.put(Constants.FORM_OBJECT_ID, formObjectId);
             data.put(Constants.TOTAL_FIELDS, fields.size());
@@ -244,14 +247,17 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         int updatedFieldsCount = 0;
 
         try {
+            LOGGER.info("Starting updateForm for formId={} by userId={}", formId, userId);
             String validation = validationService.validateUpdateForm(request, userId);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for updateForm for formId={} by userId={}: {}", formId, userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
                 return response;
             }
             validationService.validateFormStatus(request);
 
             if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
+                LOGGER.warn("Field size {} exceeds max allowed {} for formId={}", fields.size(), appConfig.getMaxAllowedFormFieldsSizeCreate(), formId);
                 ProjectUtil.errorResponse(response, "Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSizeCreate(), HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -271,7 +277,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Set<String> existingQuestionIds = Arrays.stream(searchResponse.getHits().getHits())
                     .map(SearchHit::getId)
                     .collect(Collectors.toSet());
-            LOGGER.info("Found IDs {} for the form: {}", existingQuestionIds, formId);
+            LOGGER.info("Found existing fields IDs {} for the form: {}", existingQuestionIds, formId);
 
             // 2️⃣ Prepare bulk operations
             BulkRequest bulkRequest = new BulkRequest();
@@ -325,6 +331,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Set<String> idsToDelete = new HashSet<>(existingQuestionIds);
             idsToDelete.removeAll(incomingQuestionIds);
 
+            LOGGER.info("Preparing {} deletions for stale fields in formId={}", idsToDelete.size(), formId);
             for (String idToDelete : idsToDelete) {
                 DeleteRequest deleteRequest = new DeleteRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, idToDelete);
                 bulkRequest.add(deleteRequest);
@@ -338,6 +345,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
+            LOGGER.info("Bulk operation completed successfully: {} created, {} updated, {} deleted for formId={}",
+                    createdFieldsCount, updatedFieldsCount, idsToDelete.size(), formId);
             // 1️⃣ Create a Map representing the fields you want to update
             Map<String, Object> updateFields = new HashMap<>();
             updateFields.put(Constants.TITLE, request.getTitle());
@@ -357,6 +366,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             // 4️⃣ Execute the update
             client.update(formUpdateRequest, RequestOptions.DEFAULT);
+            LOGGER.info("Form metadata updated successfully for formId={}", formId);
 
             // 6️⃣ Build response
             data.put(Constants.FORM_ID, formId);
@@ -417,6 +427,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             if (formMetadata == null) {
+                LOGGER.warn("No form found for formId={}", formId);
                 ProjectUtil.errorResponse(apiResponse, "Form not found for formId: " + formId, HttpStatus.OK);
                 return apiResponse;
             }
@@ -464,10 +475,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         try {
             String validation = validationService.validateSearchFilters(criteria.getFilters());
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for search criteria: {}", validation);
                 ProjectUtil.errorResponse(apiResponse, validation, HttpStatus.BAD_REQUEST);
                 return apiResponse;
             }
             if (appConfig == null || appConfig.getFormIndexV2() == null) {
+                LOGGER.error("Elasticsearch configuration is missing.");
                 ProjectUtil.errorResponse(apiResponse, "Elasticsearch configuration is missing", HttpStatus.BAD_REQUEST);
                 return apiResponse;
             }
@@ -498,11 +511,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             int page = (criteria.getPage() != null && criteria.getPage() >= 0) ? criteria.getPage() : 0;
             if (page > Integer.parseInt(appConfig.getMaxAllowedPage())) {
+                LOGGER.warn("Page number {} exceeds max allowed {}", page, appConfig.getMaxAllowedPage());
                 ProjectUtil.errorResponse(apiResponse, "Maximum allowed page number is " + appConfig.getMaxAllowedPage(), HttpStatus.BAD_REQUEST);
                 return apiResponse;
             }
             int size = (criteria.getSize() != null && criteria.getSize() > 0) ? criteria.getSize() : 10;
             if (size > Integer.parseInt(appConfig.getMaxAllowedPageSize())) {
+                LOGGER.warn("Page size {} exceeds max allowed {}", size, appConfig.getMaxAllowedPageSize());
                 ProjectUtil.errorResponse(apiResponse, "Maximum allowed page size is " + appConfig.getMaxAllowedPageSize(), HttpStatus.BAD_REQUEST);
                 return apiResponse;
             }
@@ -612,8 +627,10 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         Map<String, Object> data = new HashMap<>();
 
         try {
+            LOGGER.info("Starting form submission for formId={} by userId={}", request.getFormId(), userId);
             String validation = validationService.validateSubmittedForm(request, userId);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
                 return response;
             }
@@ -639,8 +656,10 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 docId = existingSubmission.get(Constants.DOC_ID).toString();
                 submission.setUpdatedBy(userId);
                 submission.setUpdatedDate(new Date());
+                LOGGER.info("Existing submission found. Updating document with ID={}", docId);
             } else {
                 docId = UUID.randomUUID().toString();
+                LOGGER.info("No existing submission found. Creating new document with ID={}", docId);
             }
             String json = objectMapper.writeValueAsString(submission);
             IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
@@ -671,16 +690,20 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.getApplicationsById", "2.0");
         Map<String, Object> responseMap = new HashMap<>();
         try {
+            LOGGER.info("Fetching saved form for formId={} status={} userId={}", formId, status, userId);
             if (isInvalid(formId)) {
+                LOGGER.warn(Constants.ResponseMessages.FORM_ID_MISSING);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.FORM_ID_MISSING, HttpStatus.BAD_REQUEST);
                 return response;
             }
             if (isInvalid(userId)) {
+                LOGGER.warn(Constants.ResponseMessages.USER_ID_MISSING);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.USER_ID_MISSING, HttpStatus.BAD_REQUEST);
                 return response;
             }
             Map<String, Object> userData = utilityService.getUsersReadData(userId);
             if (CollectionUtils.isEmpty(userData)) {
+                LOGGER.warn("Invalid user ID: {}", userId);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.INVALID_USER_ID, HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -704,6 +727,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             SearchHits hits = searchResponse.getHits();
 
             if (hits.getTotalHits() == 0) {
+                LOGGER.info("No saved form found for formId={} userId={} status={}", formId, userId, status);
                 responseMap.put(Constants.RESPONSE, new HashMap<>());
                 response.setResponse(responseMap);
                 return response;
@@ -717,6 +741,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             responseMap.put(Constants.RESPONSE, data);
             response.setResponse(responseMap);
+            LOGGER.info("Fetched saved form successfully for formId={} userId={}", formId, userId);
             return response;
 
         } catch (Exception e) {
@@ -730,7 +755,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.getAllApplications", "2.0");
         Map<String, Object> responseMap = new HashMap<>();
         try {
+            LOGGER.info("Fetching all submitted applications for formId={}", formId);
             if (isInvalid(formId)) {
+                LOGGER.warn(Constants.ResponseMessages.FORM_ID_MISSING);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.FORM_ID_MISSING, HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -752,6 +779,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             SearchHits hits = searchResponse.getHits();
 
             if (hits.getTotalHits() == 0) {
+                LOGGER.info("No submitted applications found for formId={}", formId);
                 responseMap.put(Constants.RESPONSE, new HashMap<>());
                 response.setResponse(responseMap);
                 return response;
@@ -763,6 +791,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 resultListMap.add(source);
 
             }
+            LOGGER.info("Fetched {} submitted applications for formId={}", resultListMap.size(), formId);
             responseMap.put(Constants.COUNT, hits.getTotalHits());
             responseMap.put(Constants.RESPONSE, resultListMap);
             response.setResponse(responseMap);
@@ -779,12 +808,15 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.submission.search", "2.0");
         try {
 
+            LOGGER.info("Starting user feedback form search with criteria: {}", criteria);
             String validation = validationService.validateSearchFilters(criteria.getFilters());
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Search validation failed: {}", validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
                 return response;
             }
             if (appConfig == null || appConfig.getFormDataIndexV2() == null) {
+                LOGGER.error("Elasticsearch configuration is missing");
                 ProjectUtil.errorResponse(response, "Elasticsearch configuration is missing", HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -808,12 +840,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             int page = (criteria.getPage() != null && criteria.getPage() >= 0) ? criteria.getPage() : 0;
             if (page > Integer.parseInt(appConfig.getMaxAllowedPage())) {
+                LOGGER.warn("Page number {} exceeds max allowed {}", page, appConfig.getMaxAllowedPage());
                 ProjectUtil.errorResponse(response, "Maximum page number exceeded (max = " + appConfig.getMaxAllowedPage() + ").", HttpStatus.BAD_REQUEST);
                 return response;
             }
 
             int size = (criteria.getSize() != null && criteria.getSize() > 0) ? criteria.getSize() : 20;
             if (size > Integer.parseInt(appConfig.getMaxAllowedPageSize())) {
+                LOGGER.warn("Page size {} exceeds max allowed {}", size, appConfig.getMaxAllowedPageSize());
                 ProjectUtil.errorResponse(response, "Maximum page size exceeded (max = " + appConfig.getMaxAllowedPageSize() + ").", HttpStatus.BAD_REQUEST);
                 return response;
             }
@@ -854,6 +888,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, content);
             response.setResponse(responseMap);
+            LOGGER.info("Returning {} submitted form(s)", records.size());
             return response;
         } catch (Exception e) {
             LOGGER.error("Error while fetching the records", e);
