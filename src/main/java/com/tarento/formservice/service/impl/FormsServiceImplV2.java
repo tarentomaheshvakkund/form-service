@@ -473,6 +473,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         ApiResponse apiResponse = ProjectUtil.createDefaultResponse("api.search", "2.0");
         try {
+            LOGGER.info("Starting searchForms with criteria: {}", criteria);
             String validation = validationService.validateSearchFilters(criteria.getFilters());
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed for search criteria: {}", validation);
@@ -584,6 +585,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, content);
             apiResponse.setResponse(responseMap);
+            LOGGER.info("Returning {} forms in search response.", finalResults.size());
             return apiResponse;
 
         } catch (Exception e) {
@@ -808,7 +810,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.submission.search", "2.0");
         try {
 
-            LOGGER.info("Starting user feedback form search with criteria: {}", criteria);
+            LOGGER.info("Starting user submitted form search with criteria: {}", criteria);
             String validation = validationService.validateSearchFilters(criteria.getFilters());
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Search validation failed: {}", validation);
