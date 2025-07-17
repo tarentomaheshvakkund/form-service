@@ -91,20 +91,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             // Create and index the main form document
-            FormDocument formDoc = FormDocument.builder()
-                    .contextType(Constants.FORM)
-                    .formId(formId)
-                    .title(request.getTitle())
-                    .status(Constants.PUBLISH)
-                    .version(1F)
-                    .clientVersion(request.getClientVersion())
-                    .createdDate(new Date().getTime())
-                    .createdBy(userId)
-                    .meta(request.getMeta())
-                    .build();
-
+            FormDocument formDoc = buildFormDoc(request, formId, userId);
             addAdditionalMandatoryFormFields(formDoc);
-
             Boolean formSaveResponse = elasticsearchRepo.writeDatatoElastic(formDoc, formObjectId, appConfig.getFormIndexV2());
             if (Boolean.FALSE.equals(formSaveResponse)) {
                 LOGGER.error("Error while saving the form metadata");
@@ -115,33 +103,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Prepare bulk question documents
             BulkRequest bulkRequest = new BulkRequest();
             Gson gson = new Gson();
-
-            for (FieldMeta field : fields) {
-                String objId = UUID.randomUUID().toString();
-                FieldDocument fieldDocument = FieldDocument.builder()
-                        .formId(formId)
-                        .contextType(field.getContextType())
-                        .refApi(field.getRefApi())
-                        .logicalGroupCode(field.getLogicalGroupCode())
-                        .name(field.getName())
-                        .fieldType(field.getFieldType())
-                        .order(field.getOrder())
-                        .isRequired(field.getIsRequired())
-                        .notApplicable(field.getNotApplicable())
-                        .sectionId(field.getSectionId())
-                        .parentId(field.getParentId())
-                        .hidden(field.getHidden())
-                        .values(field.getValues())
-                        .build();
-
-                IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2())
-                        .id(objId)
-                        .source(gson.toJson(fieldDocument), XContentType.JSON)
-                        .type(Constants.DOC_TYPE);
-
-                bulkRequest.add(indexRequest);
-            }
-
+            addFieldDocumentsToBulkRequest(fields, formId, bulkRequest, gson);
             // Bulk insert all question docs
             BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
             if (bulkResponse.hasFailures()) {
@@ -184,6 +146,55 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             ProjectUtil.errorResponse(response, "Unexpected error: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
             return response;
 
+        }
+    }
+
+    private String getFieldContextType(FieldMeta field) {
+        Map<String, String> fieldContextTypeMap = appConfig.getAllowedContextTypeMap();
+        return fieldContextTypeMap.get(field.getFieldType());
+    }
+
+    private FormDocument buildFormDoc(FormRequest request, String formId, String userId) {
+        return FormDocument.builder()
+                .contextType(Constants.FORM)
+                .formId(formId)
+                .title(request.getTitle())
+                .status(Constants.PUBLISH)
+                .version(1F)
+                .clientVersion(request.getClientVersion())
+                .createdDate(System.currentTimeMillis())
+                .createdBy(userId)
+                .meta(request.getMeta())
+                .build();
+    }
+
+    private void addFieldDocumentsToBulkRequest(List<FieldMeta> fields, String formId, BulkRequest bulkRequest, Gson gson) {
+        for (FieldMeta field : fields) {
+            String objId = UUID.randomUUID().toString();
+
+            FieldDocument fieldDocument = FieldDocument.builder()
+                    .formId(formId)
+                    .contextType(getFieldContextType(field))
+                    .refApi(field.getRefApi())
+                    .logicalGroupCode(field.getLogicalGroupCode())
+                    .name(field.getName())
+                    .fieldType(field.getFieldType())
+                    .order(field.getOrder())
+                    .isRequired(field.getIsRequired())
+                    .notApplicable(field.getNotApplicable())
+                    .sectionId(field.getSectionId())
+                    .parentId(field.getParentId())
+                    .hidden(field.getHidden())
+                    .values(field.getValues())
+                    .additionalProperties(field.getAdditionalProperties())
+                    .build();
+
+            IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2())
+                    .id(objId)
+                    .source(gson.toJson(fieldDocument), XContentType.JSON)
+                    .type(Constants.DOC_TYPE);
+
+            bulkRequest.add(indexRequest);
         }
     }
 
@@ -294,7 +305,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
                 FieldDocument fieldDocument = FieldDocument.builder()
                         .formId(formId)
-                        .contextType(field.getContextType())
+                        .contextType(getFieldContextType(field))
                         .refApi(field.getRefApi())
                         .logicalGroupCode(field.getLogicalGroupCode())
                         .name(field.getName())
@@ -306,6 +317,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         .parentId(field.getParentId())
                         .hidden(field.getHidden())
                         .values(field.getValues())
+                        .additionalProperties(field.getAdditionalProperties())
                         .build();
 
                 Map<String, Object> docMap = objectMapper.convertValue(fieldDocument, new TypeReference<Map<String, Object>>() {
@@ -422,6 +434,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 } else {
                     Map<String, Object> field = new HashMap<>(source);
                     field.put(Constants.ID, hit.getId());
+                    // Flatten additionalProperties
+                    Object additionalPropsObj = field.remove("additionalProperties");
+                    if (additionalPropsObj instanceof Map) {
+                        Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                        field.putAll(additionalProps);
+                    }
+
                     fields.add(field);
                 }
             }
@@ -432,16 +451,32 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return apiResponse;
             }
 
-            // Sort questions
+            // ✅ Flatten mandatoryFields
+            List<Map<String, Object>> rawMandatoryFields =
+                    (List<Map<String, Object>>) formMetadata.getOrDefault(Constants.MANDATORY_FIELDS, Collections.emptyList());
+            List<Map<String, Object>> flattenedMandatoryFields = new ArrayList<>();
+
+            for (Map<String, Object> field : rawMandatoryFields) {
+                Map<String, Object> flatField = new HashMap<>(field);
+
+                Object additionalPropsObj = flatField.remove("additionalProperties");
+                if (additionalPropsObj instanceof Map) {
+                    Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                    flatField.putAll(additionalProps);
+                }
+
+                flattenedMandatoryFields.add(flatField);
+            }
+
+            // ✅ Sort fields by `order`
             List<Map<String, Object>> sortedFields = fields.stream()
                     .sorted(Comparator.comparingInt(field -> {
                         Object orderObj = field.get(Constants.ORDER);
-                        if (orderObj instanceof Number) {
-                            return ((Number) orderObj).intValue();
-                        }
-                        return 0;
+                        return (orderObj instanceof Number) ? ((Number) orderObj).intValue() : 0;
                     }))
                     .collect(Collectors.toList());
+
+            // ✅ Construct response data
             data.put(Constants.FORM_ID, formMetadata.get(Constants.FORM_ID));
             data.put(Constants.ID, formMetadata.get(Constants.ID));
             data.put(Constants.CONTEXT_TYPE, formMetadata.get(Constants.CONTEXT_TYPE));
@@ -454,7 +489,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             data.put(Constants.CREATED_DATE, formMetadata.get(Constants.CREATED_DATE));
             data.put(Constants.UPDATED_DATE, formMetadata.get(Constants.UPDATED_DATE));
             data.put(Constants.FIELDS, sortedFields);
-            data.put(Constants.MANDATORY_FIELDS, formMetadata.getOrDefault(Constants.MANDATORY_FIELDS, Collections.emptyList()));
+            data.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
             data.put(Constants.META, formMetadata.getOrDefault(Constants.META, Collections.emptyList()));
 
             Map<String, Object> responseMap = new HashMap<>();
@@ -573,10 +608,31 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
                 if (includeFields) {
-                    String formId = form.get(Constants.FORM_ID).toString();
+                    String formId = String.valueOf(form.get(Constants.FORM_ID));
                     List<Map<String, Object>> fields = formFieldsMap.getOrDefault(formId, Collections.emptyList());
                     form.put(Constants.FIELDS, fields);
+
+                    // ✅ Flatten mandatoryFields
+                    List<Map<String, Object>> rawMandatoryFields =
+                            (List<Map<String, Object>>) form.getOrDefault(Constants.MANDATORY_FIELDS, Collections.emptyList());
+                    List<Map<String, Object>> flattenedMandatoryFields = new ArrayList<>();
+
+                    for (Map<String, Object> field : rawMandatoryFields) {
+                        Map<String, Object> flatField = new HashMap<>(field);
+
+                        Object additionalPropsObj = flatField.remove(Constants.ADDITIONAL_PROPERTIES);
+                        if (additionalPropsObj instanceof Map) {
+                            Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                            flatField.putAll(additionalProps);
+                        }
+
+                        flattenedMandatoryFields.add(flatField);
+                    }
+
+                    // ✅ Replace original with flattened version
+                    form.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
                 }
+
                 finalResults.add(form);
             }
             Map<String, Object> content = new HashMap<>();
@@ -617,8 +673,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         for (SearchHit hit : response.getHits()) {
             Map<String, Object> field = hit.getSourceAsMap();
             field.put(Constants.ID, hit.getId());
-
             String formId = field.get(Constants.FORM_ID).toString();
+            // Flatten additionalProperties
+            Object additionalPropsObj = field.remove(Constants.ADDITIONAL_PROPERTIES);
+            if (additionalPropsObj instanceof Map) {
+                Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                field.putAll(additionalProps);
+            }
+
             formFieldsMap.computeIfAbsent(formId, k -> new ArrayList<>()).add(field);
         }
         return formFieldsMap;

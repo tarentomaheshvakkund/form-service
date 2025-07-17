@@ -1,13 +1,17 @@
 package com.tarento.formservice.utils;
 
+import org.codehaus.jackson.map.ObjectMapper;
+import org.codehaus.jackson.type.TypeReference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 
 import lombok.Getter;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 @SuppressWarnings("all")
@@ -161,6 +165,9 @@ public class AppConfiguration {
 
 	@Value("${es.search.timeout}")
 	private String esSearchTimeout;
+
+	@Value("${allowed.contexttype.map}")
+	private String allowedContextTypeMap;
 	
 	public String getFormTagIndex() {
 		return formTagIndex;
@@ -438,4 +445,15 @@ public class AppConfiguration {
 		return Arrays.asList(basicProfileFields.split(","));
 	}
 
+	public Map<String, String> getAllowedContextTypeMap() {
+		try {
+			return new ObjectMapper().readValue(allowedContextTypeMap, new TypeReference<Map<String, String>>() {});
+		} catch (IOException e) {
+			throw new RuntimeException("Invalid context type map JSON", e);
+		}
+	}
+
+	public void setAllowedContextTypeMap(String allowedContextTypeMap) {
+		this.allowedContextTypeMap = allowedContextTypeMap;
+	}
 }

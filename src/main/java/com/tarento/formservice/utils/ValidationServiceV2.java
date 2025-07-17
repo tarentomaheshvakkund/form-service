@@ -56,9 +56,6 @@ public class ValidationServiceV2 {
         }
         List<Integer> fieldOrders = new ArrayList<>();
         for (FieldMeta field : form.getFields()) {
-            if (StringUtils.isBlank(field.getContextType())) {
-                return Constants.ResponseMessages.FIELD_CONTEXT_TYPE_MISSING;
-            }
             if (StringUtils.isBlank(field.getFieldType())) {
                 return Constants.ResponseMessages.FIELD_TYPE_MISSING;
             }
@@ -101,12 +98,6 @@ public class ValidationServiceV2 {
         }
         List<Integer> fieldOrders = new ArrayList<>();
         for (FieldMeta field : form.getFields()) {
-            if (StringUtils.isBlank(field.getId())) {
-                return Constants.ResponseMessages.FIELD_ID_MISSING;
-            }
-            if (StringUtils.isBlank(field.getContextType())) {
-                return Constants.ResponseMessages.FIELD_CONTEXT_TYPE_MISSING;
-            }
             if (StringUtils.isBlank(field.getFieldType())) {
                 return Constants.ResponseMessages.FIELD_TYPE_MISSING;
             }

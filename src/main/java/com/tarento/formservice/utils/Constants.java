@@ -171,6 +171,7 @@ public interface Constants {
     public static final String DELETED_FIELDS_COUNT = "deletedFieldsCount";
 	public static final String FORM_OBJECT_ID = "formObjectId";
 	public static final String TOTAL_FIELDS = "totalFields";
+    public static final String ADDITIONAL_PROPERTIES = "additionalProperties";
 
 
     public static final String KEYSPACE_SUNBIRD = "sunbird";
