@@ -659,10 +659,10 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         Map<String, Long> result = new HashMap<>();
         try {
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
-                    .query(QueryBuilders.termsQuery("formId.keyword", formIds))
+                    .query(QueryBuilders.termsQuery(Constants.FORM_ID, formIds))
                     .size(0)
                     .aggregation(AggregationBuilders.terms("form_counts")
-                            .field("formId.keyword")
+                            .field(Constants.FORM_ID)
                             .size(formIds.size()));
 
             SearchRequest request = new SearchRequest(appConfig.getFormDataIndexV2())
@@ -692,8 +692,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
      */
     private Map<String, List<Map<String, Object>>> fetchAllFieldsForForms(RestHighLevelClient client, Set<String> formIds, int totalFieldsSize) throws IOException {
         BoolQueryBuilder query = QueryBuilders.boolQuery()
-                .must(QueryBuilders.termsQuery(Constants.FORM_ID + ".keyword", formIds))
-                .mustNot(QueryBuilders.termQuery(Constants.CONTEXT_TYPE + ".keyword", Constants.FORM));
+                .must(QueryBuilders.termsQuery(Constants.FORM_ID, formIds))
+                .mustNot(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
 
         SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                 .query(query)
