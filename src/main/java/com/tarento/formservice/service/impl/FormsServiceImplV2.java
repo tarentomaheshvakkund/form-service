@@ -31,6 +31,8 @@ import org.elasticsearch.index.query.MultiMatchQueryBuilder;
 import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.SearchHits;
+import org.elasticsearch.search.aggregations.AggregationBuilders;
+import org.elasticsearch.search.aggregations.bucket.terms.Terms;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.sort.SortOrder;
 import org.slf4j.Logger;
@@ -600,15 +602,16 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             boolean includeFields = criteria.getFields() == null || criteria.getFields().contains(Constants.FIELDS);
 
             Map<String, List<Map<String, Object>>> formFieldsMap = Collections.emptyMap();
-            if (includeFields && !formIds.isEmpty()) {
+            if (includeFields && !CollectionUtils.isEmpty(formIds)) {
                 int totalFieldsSize = size * Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeSearch());
                 formFieldsMap = fetchAllFieldsForForms(client, formIds, totalFieldsSize);
             }
 
+            Map<String, Long> submissionCounts = getSubmissionCountsForFormIds(formIds);
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
+                String formId = String.valueOf(form.get(Constants.FORM_ID));
                 if (includeFields) {
-                    String formId = String.valueOf(form.get(Constants.FORM_ID));
                     List<Map<String, Object>> fields = formFieldsMap.getOrDefault(formId, Collections.emptyList());
                     form.put(Constants.FIELDS, fields);
 
@@ -629,10 +632,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         flattenedMandatoryFields.add(flatField);
                     }
 
-                    // ✅ Replace original with flattened version
+                    //Replace original with flattened version
                     form.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
                 }
-
+                Long count = submissionCounts.getOrDefault(formId, 0L);
+                form.put(Constants.SUBMISSION_COUNT, count);
                 finalResults.add(form);
             }
             Map<String, Object> content = new HashMap<>();
@@ -651,13 +655,45 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         }
     }
 
+    private Map<String, Long> getSubmissionCountsForFormIds(Set<String> formIds) {
+        Map<String, Long> result = new HashMap<>();
+        try {
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                    .query(QueryBuilders.termsQuery("formId.keyword", formIds))
+                    .size(0)
+                    .aggregation(AggregationBuilders.terms("form_counts")
+                            .field("formId.keyword")
+                            .size(formIds.size()));
+
+            SearchRequest request = new SearchRequest(appConfig.getFormDataIndexV2())
+                    .source(sourceBuilder);
+
+            SearchResponse response = client.search(request, RequestOptions.DEFAULT);
+            Terms buckets = response.getAggregations() != null
+                    ? response.getAggregations().get("form_counts")
+                    : null;
+
+            if (buckets != null) {
+                for (Terms.Bucket bucket : buckets.getBuckets()) {
+                    result.put(bucket.getKeyAsString(), bucket.getDocCount());
+                }
+            }
+
+        } catch (Exception e) {
+            LOGGER.error("Failed to fetch submission counts", e);
+        }
+
+        return result;
+    }
+
+
     /**
      * Fetch all fields for a set of formIds in a single query.
      */
     private Map<String, List<Map<String, Object>>> fetchAllFieldsForForms(RestHighLevelClient client, Set<String> formIds, int totalFieldsSize) throws IOException {
         BoolQueryBuilder query = QueryBuilders.boolQuery()
-                .must(QueryBuilders.termsQuery(Constants.FORM_ID, formIds))
-                .mustNot(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
+                .must(QueryBuilders.termsQuery(Constants.FORM_ID + ".keyword", formIds))
+                .mustNot(QueryBuilders.termQuery(Constants.CONTEXT_TYPE + ".keyword", Constants.FORM));
 
         SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                 .query(query)

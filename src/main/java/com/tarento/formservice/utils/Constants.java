@@ -172,6 +172,7 @@ public interface Constants {
 	public static final String FORM_OBJECT_ID = "formObjectId";
 	public static final String TOTAL_FIELDS = "totalFields";
     public static final String ADDITIONAL_PROPERTIES = "additionalProperties";
+    public static final String SUBMISSION_COUNT = "submissionCount";
 
 
     public static final String KEYSPACE_SUNBIRD = "sunbird";
