@@ -600,6 +600,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             boolean includeFields = criteria.getFields() == null || criteria.getFields().contains(Constants.FIELDS);
+            boolean includeMandatoryFields = criteria.getFields() == null || criteria.getFields().contains(Constants.MANDATORY_FIELDS);
 
             Map<String, List<Map<String, Object>>> formFieldsMap = Collections.emptyMap();
             if (includeFields && !CollectionUtils.isEmpty(formIds)) {
@@ -614,7 +615,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 if (includeFields) {
                     List<Map<String, Object>> fields = formFieldsMap.getOrDefault(formId, Collections.emptyList());
                     form.put(Constants.FIELDS, fields);
-
+                }
+                if (includeMandatoryFields) {
                     // ✅ Flatten mandatoryFields
                     List<Map<String, Object>> rawMandatoryFields =
                             (List<Map<String, Object>>) form.getOrDefault(Constants.MANDATORY_FIELDS, Collections.emptyList());
