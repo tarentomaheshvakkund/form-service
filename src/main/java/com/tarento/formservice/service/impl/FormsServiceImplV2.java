@@ -605,11 +605,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             if (includeFields && !CollectionUtils.isEmpty(formIds)) {
                 int totalFieldsSize = size * Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeSearch());
                 formFieldsMap = fetchAllFieldsForForms(client, formIds, totalFieldsSize);
-                LOGGER.info("Total field size for form search : {}", formFieldsMap.size());
             }
 
             Map<String, Long> submissionCounts = getSubmissionCountsForFormIds(formIds);
-            LOGGER.info("submissionCount: {}", submissionCounts);
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
                 String formId = String.valueOf(form.get(Constants.FORM_ID));
