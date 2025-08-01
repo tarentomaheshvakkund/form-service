@@ -24,6 +24,7 @@ import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.action.update.UpdateRequest;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestHighLevelClient;
+import org.elasticsearch.common.unit.Fuzziness;
 import org.elasticsearch.common.unit.TimeValue;
 import org.elasticsearch.common.xcontent.XContentType;
 import org.elasticsearch.index.query.BoolQueryBuilder;
@@ -529,9 +530,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .must(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
 
             if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
-                queryBuilder.must(QueryBuilders.multiMatchQuery(criteria.getQuery())
-                        .field(Constants.TITLE)
-                        .type(MultiMatchQueryBuilder.Type.BEST_FIELDS));
+                MultiMatchQueryBuilder multiMatchQuery = QueryBuilders.multiMatchQuery(criteria.getQuery())
+                        .field("title.prefix", 2.0f)        // Autocomplete (edge_ngram)
+                        .field("title", 1.5f)               // Fuzzy/substring (ngram or standard)
+                        .field("title.keyword", 1.0f)       // Exact match
+                        .type(MultiMatchQueryBuilder.Type.BEST_FIELDS)
+                        .fuzziness(Fuzziness.AUTO);         // Typo tolerance
+
+                queryBuilder.must(multiMatchQuery);
             }
 
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
@@ -596,7 +602,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 Map<String, Object> formMetadata = hit.getSourceAsMap();
                 Map<String, Object> formResponse = new LinkedHashMap<>(formMetadata);
                 formResponse.put(Constants.ID, hit.getId());
-
                 formIds.add(formMetadata.get(Constants.FORM_ID).toString());
                 forms.add(formResponse);
             }
@@ -663,24 +668,26 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
     private Map<String, Long> getSubmissionCountsForFormIds(Set<String> formIds) {
         Map<String, Long> result = new HashMap<>();
         try {
-            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
-                    .query(QueryBuilders.termsQuery(Constants.FORM_ID, formIds))
-                    .size(0)
-                    .aggregation(AggregationBuilders.terms("form_counts")
-                            .field(Constants.FORM_ID)
-                            .size(formIds.size()));
+            if (!CollectionUtils.isEmpty(formIds)) {
+                SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                        .query(QueryBuilders.termsQuery(Constants.FORM_ID, formIds))
+                        .size(0)
+                        .aggregation(AggregationBuilders.terms("form_counts")
+                                .field(Constants.FORM_ID)
+                                .size(formIds.size()));
 
-            SearchRequest request = new SearchRequest(appConfig.getFormDataIndexV2())
-                    .source(sourceBuilder);
+                SearchRequest request = new SearchRequest(appConfig.getFormDataIndexV2())
+                        .source(sourceBuilder);
 
-            SearchResponse response = client.search(request, RequestOptions.DEFAULT);
-            Terms buckets = response.getAggregations() != null
-                    ? response.getAggregations().get("form_counts")
-                    : null;
+                SearchResponse response = client.search(request, RequestOptions.DEFAULT);
+                Terms buckets = response.getAggregations() != null
+                        ? response.getAggregations().get("form_counts")
+                        : null;
 
-            if (buckets != null) {
-                for (Terms.Bucket bucket : buckets.getBuckets()) {
-                    result.put(bucket.getKeyAsString(), bucket.getDocCount());
+                if (buckets != null) {
+                    for (Terms.Bucket bucket : buckets.getBuckets()) {
+                        result.put(bucket.getKeyAsString(), bucket.getDocCount());
+                    }
                 }
             }
 
@@ -690,7 +697,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         return result;
     }
-
 
     /**
      * Fetch all fields for a set of formIds in a single query.
