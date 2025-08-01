@@ -365,7 +365,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Map<String, Object> updateFields = new HashMap<>();
             updateFields.put(Constants.TITLE, request.getTitle());
             updateFields.put(Constants.META, request.getMeta());
-            updateFields.put(Constants.MANDATORY_FIELDS, request.getMandatoryFields());
+            if (!CollectionUtils.isEmpty(request.getMandatoryFields())) {
+                updateFields.put(Constants.MANDATORY_FIELDS, request.getMandatoryFields());
+            }
             updateFields.put(Constants.CLIENT_VERSION, request.getClientVersion());
             updateFields.put(Constants.UPDATED_DATE, new Date().getTime());
             updateFields.put(Constants.UPDATED_BY, userId);

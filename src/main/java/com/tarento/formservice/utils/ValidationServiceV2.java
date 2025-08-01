@@ -91,9 +91,6 @@ public class ValidationServiceV2 {
         if (form.getFields() == null || form.getFields().isEmpty()) {
             return Constants.ResponseMessages.FIELD_MISSING;
         }
-        if(CollectionUtils.isEmpty(form.getMandatoryFields())){
-            return Constants.ResponseMessages.MANDATORY_FIELDS_MISSING;
-        }
         if (form.getClientVersion() == null) {
             return Constants.ResponseMessages.CLIENT_VERSION_MISSING;
         } else if (form.getClientVersion() <= 0.0f) {
