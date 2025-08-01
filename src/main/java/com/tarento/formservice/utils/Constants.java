@@ -100,6 +100,7 @@ public interface Constants {
         static final String ANSWER_MISSING_FOR_QUESTION = "Answer missing for question: ";
         static final String ANSWER_TYPE_MISSING_FOR_QUESTION = "Answer type missing for question: ";
         static final String USER_SUBMISSION_RESPONSE_MISSING = "User submission response is missing";
+        static final String MANDATORY_FIELDS_MISSING = "Form Mandatory fields is missing";
 
         static final String FORM_ID_MISSING = "Form ID is missing";
         static final String USER_ID_MISSING = "User ID is Missing";

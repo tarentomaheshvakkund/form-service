@@ -617,25 +617,26 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     form.put(Constants.FIELDS, fields);
                 }
                 if (includeMandatoryFields) {
-                    // ✅ Flatten mandatoryFields
+                    // Flatten mandatoryFields
                     List<Map<String, Object>> rawMandatoryFields =
                             (List<Map<String, Object>>) form.getOrDefault(Constants.MANDATORY_FIELDS, Collections.emptyList());
                     List<Map<String, Object>> flattenedMandatoryFields = new ArrayList<>();
 
-                    for (Map<String, Object> field : rawMandatoryFields) {
-                        Map<String, Object> flatField = new HashMap<>(field);
+                    if (!CollectionUtils.isEmpty(rawMandatoryFields)) {
+                        for (Map<String, Object> field : rawMandatoryFields) {
+                            if (MapUtils.isEmpty(field)) continue;
+                            Map<String, Object> flatField = new HashMap<>(field);
 
-                        Object additionalPropsObj = flatField.remove(Constants.ADDITIONAL_PROPERTIES);
-                        if (additionalPropsObj instanceof Map) {
-                            Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
-                            flatField.putAll(additionalProps);
+                            Object additionalPropsObj = flatField.remove(Constants.ADDITIONAL_PROPERTIES);
+                            if (additionalPropsObj instanceof Map) {
+                                Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                                flatField.putAll(additionalProps);
+                            }
+                            flattenedMandatoryFields.add(flatField);
                         }
-
-                        flattenedMandatoryFields.add(flatField);
+                        //Replace original with flattened version
+                        form.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
                     }
-
-                    //Replace original with flattened version
-                    form.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
                 }
                 Long count = submissionCounts.getOrDefault(formId, 0L);
                 form.put(Constants.SUBMISSION_COUNT, count);
