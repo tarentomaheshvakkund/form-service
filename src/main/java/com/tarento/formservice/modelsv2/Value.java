@@ -9,7 +9,7 @@ public class Value {
     private String heading;
     private String subHeading;
     private String key;
-    private Float value;
+    private String value;
     private Map<String, Object> additionalProperties;
 }
 
