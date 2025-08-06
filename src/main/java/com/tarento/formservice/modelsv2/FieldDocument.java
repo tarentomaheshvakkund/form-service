@@ -1,9 +1,7 @@
 package com.tarento.formservice.modelsv2;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.*;
 
 import java.util.List;
 import java.util.Map;
@@ -12,6 +10,8 @@ import java.util.Map;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString(includeFieldNames = true)
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
 public class FieldDocument {
     private String contextType;
     private String formId;

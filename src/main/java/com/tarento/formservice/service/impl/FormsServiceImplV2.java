@@ -1,5 +1,6 @@
 package com.tarento.formservice.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
@@ -171,7 +172,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 .build();
     }
 
-    private void addFieldDocumentsToBulkRequest(List<FieldMeta> fields, String formId, BulkRequest bulkRequest, Gson gson) {
+    private void addFieldDocumentsToBulkRequest(List<FieldMeta> fields, String formId, BulkRequest bulkRequest, Gson gson) throws JsonProcessingException {
         for (FieldMeta field : fields) {
             String objId = UUID.randomUUID().toString();
 
@@ -192,9 +193,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .additionalProperties(field.getAdditionalProperties())
                     .build();
 
+            String json = objectMapper.writeValueAsString(fieldDocument);
+
             IndexRequest indexRequest = new IndexRequest(appConfig.getFormIndexV2())
                     .id(objId)
-                    .source(gson.toJson(fieldDocument), XContentType.JSON)
+                    .source(json, XContentType.JSON)
                     .type(Constants.DOC_TYPE);
 
             bulkRequest.add(indexRequest);
@@ -325,7 +328,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
                 Map<String, Object> docMap = objectMapper.convertValue(fieldDocument, new TypeReference<Map<String, Object>>() {
                 });
-                docMap.entrySet().removeIf(e -> e.getValue() == null);
                 if (existingQuestionIds.contains(fieldId)) {
                     // ✅ Update existing
                     UpdateRequest updateRequest = new UpdateRequest(appConfig.getFormIndexV2(), Constants.DOC_TYPE, fieldId)

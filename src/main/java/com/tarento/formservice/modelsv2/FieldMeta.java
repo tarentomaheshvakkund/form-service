@@ -4,15 +4,18 @@ import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+@ToString(includeFieldNames = true)
 @Data
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class FieldMeta {
     private String id;
+    private String formId;
     private String contextType;
     private String refApi;
     private String logicalGroupCode;

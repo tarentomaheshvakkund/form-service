@@ -2,6 +2,7 @@ package com.tarento.formservice.modelsv2;
 
 import lombok.Builder;
 import lombok.Data;
+import lombok.ToString;
 
 import java.util.Date;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Map;
 
 @Data
 @Builder
+@ToString(includeFieldNames = true)
 public class FormSubmissionDocument {
     private String formId;
     private String applicationId; // Optional, based on your mapping
