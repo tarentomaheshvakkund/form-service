@@ -751,6 +751,20 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             String status = StringUtils.isEmpty(request.getStatus())
                     ? Constants.SUBMITTED_CAPS : request.getStatus().toUpperCase();
 
+            // Normalize each response
+            List<QuestionResponse> normalizedResponses = new ArrayList<>();
+            if (request.getResponses() != null) {
+                for (QuestionResponse questionResponse : request.getResponses()) {
+                    Object normalizedAnswer = getNormalizedAnswer(questionResponse.getAnswer());
+                    normalizedResponses.add(QuestionResponse.builder()
+                            .question(questionResponse.getQuestion())
+                            .questionId(questionResponse.getQuestionId())
+                            .answerType(questionResponse.getAnswerType())
+                            .answer(normalizedAnswer)
+                            .build());
+                }
+            }
+
             // 3️⃣ Build the form submission document
             FormSubmissionDocument submission = FormSubmissionDocument.builder()
                     .formId(request.getFormId())
@@ -758,7 +772,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .status(status)
                     .createdBy(userId)
                     .createdDate(new Date())
-                    .responses(request.getResponses())
+                    .responses(normalizedResponses)
                     .submissionMeta(request.getSubmissionMeta())
                     .build();
 
@@ -797,6 +811,38 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             ProjectUtil.errorResponse(response, "Error while submitting form: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
             return response;
         }
+    }
+
+    private Object getNormalizedAnswer(Object answer) {
+        if (answer == null) return ""; // return empty string if null
+        // Convert primitive types to string
+        if (answer instanceof String || answer instanceof Number || answer instanceof Boolean) {
+            String str = String.valueOf(answer);
+            return str.trim().isEmpty() ? "" : str;
+        }
+        // Handle list of primitive types
+        if (answer instanceof List) {
+            List<?> list = (List<?>) answer;
+
+            boolean allPrimitive = true;
+            for (Object item : list) {
+                if (!(item instanceof String || item instanceof Number || item instanceof Boolean)) {
+                    allPrimitive = false;
+                    break;
+                }
+            }
+            if (allPrimitive) {
+                return list.stream()
+                        .map(String::valueOf)
+                        .map(String::trim)
+                        .map(s -> s.isEmpty() ? "" : s)
+                        .collect(Collectors.toList());
+            } else {
+                throw new IllegalArgumentException("Unsupported nested list type: Only lists of String, Number, or Boolean are allowed.");
+            }
+        }
+        // Any other object type is unsupported
+        throw new IllegalArgumentException("Unsupported answer type: " + answer.getClass().getName());
     }
 
     public ApiResponse getUserSavedForm(String formId, String status, String userId) {
