@@ -62,9 +62,10 @@ public class FormsControllerV2 {
     public ResponseEntity<?> getUserApplicationById(
             @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
             @RequestParam(Constants.FORM_ID) String formId,
+            @RequestParam(Constants.CONTEXT_ID) String contextId,
             @RequestParam(Constants.STATUS) String status) throws IOException {
 
-        ApiResponse response = formsService.getUserSavedForm(formId, status, userId);
+        ApiResponse response = formsService.getUserSavedForm(formId, status, userId, contextId);
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 

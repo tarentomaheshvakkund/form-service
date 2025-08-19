@@ -12,6 +12,8 @@ import java.util.Map;
 @ToString(includeFieldNames = true)
 public class FormSubmissionRequest {
     private String formId;
+    private String contextId;
+    private String contextName;
     private String status;
     private Long timestamp;
     private Integer version;

@@ -16,6 +16,7 @@ public class SearchCriteria {
     private Integer size;
     private String sortBy;
     private String sortOrder;
+    private String groupBy;
     private List<String> fields;
 }
 

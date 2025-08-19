@@ -17,7 +17,7 @@ public interface FormsServiceV2 {
     public ApiResponse getFormById(String formId);
     public ApiResponse searchForms(SearchCriteria criteria);
     public ApiResponse submitForm(FormSubmissionRequest request, String userId) throws IOException;
-    public ApiResponse getUserSavedForm(String formId, String status, String userId);
+    public ApiResponse getUserSavedForm(String formId, String status, String userId, String contextId);
     public ApiResponse getAllApplications(String formId);
     public ApiResponse searchUserFeedbackForms(SearchCriteria criteria);
 }

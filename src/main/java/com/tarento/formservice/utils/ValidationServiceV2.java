@@ -127,6 +127,12 @@ public class ValidationServiceV2 {
         if (StringUtils.isBlank(submitRequest.getFormId())) {
             return Constants.ResponseMessages.FORM_ID_MISSING;
         }
+        if (StringUtils.isBlank(submitRequest.getContextId())) {
+            return Constants.ResponseMessages.CONTEXT_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getContextName())) {
+            return Constants.ResponseMessages.CONTEXT_NAME_MISSING;
+        }
         if (StringUtils.isBlank(submitRequest.getStatus())) {
             return Constants.ResponseMessages.SUBMISSION_STATUS_MISSING;
         }

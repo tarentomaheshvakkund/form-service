@@ -35,6 +35,9 @@ import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.SearchHits;
 import org.elasticsearch.search.aggregations.AggregationBuilders;
 import org.elasticsearch.search.aggregations.bucket.terms.Terms;
+import org.elasticsearch.search.aggregations.bucket.terms.TermsAggregationBuilder;
+import org.elasticsearch.search.aggregations.metrics.tophits.ParsedTopHits;
+import org.elasticsearch.search.aggregations.metrics.tophits.TopHitsAggregationBuilder;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.sort.SortOrder;
 import org.slf4j.Logger;
@@ -768,6 +771,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // 3️⃣ Build the form submission document
             FormSubmissionDocument submission = FormSubmissionDocument.builder()
                     .formId(request.getFormId())
+                    .contextId(request.getContextId())
+                    .contextName(request.getContextName())
                     .version(request.getVersion())
                     .status(status)
                     .createdBy(userId)
@@ -778,7 +783,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             // 5️⃣ Prepare and execute IndexRequest
             String docId = null;
-            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId);
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, request.getContextId());
             if (MapUtils.isNotEmpty(existingSubmission)) {
                 docId = existingSubmission.get(Constants.DOC_ID).toString();
                 submission.setUpdatedBy(userId);
@@ -845,7 +850,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         throw new IllegalArgumentException("Unsupported answer type: " + answer.getClass().getName());
     }
 
-    public ApiResponse getUserSavedForm(String formId, String status, String userId) {
+    public ApiResponse getUserSavedForm(String formId, String status, String userId, String contextId) {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.getApplicationsById", "2.0");
         Map<String, Object> responseMap = new HashMap<>();
         try {
@@ -853,6 +858,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             if (isInvalid(formId)) {
                 LOGGER.warn(Constants.ResponseMessages.FORM_ID_MISSING);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.FORM_ID_MISSING, HttpStatus.BAD_REQUEST);
+                return response;
+            }
+            if (isInvalid(contextId)) {
+                LOGGER.warn(Constants.ResponseMessages.CONTEXT_ID_MISSING);
+                ProjectUtil.errorResponse(response, Constants.ResponseMessages.CONTEXT_ID_MISSING, HttpStatus.BAD_REQUEST);
                 return response;
             }
             if (isInvalid(userId)) {
@@ -871,6 +881,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
                     .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
                     .must(QueryBuilders.termQuery(Constants.STATUS, status));
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
@@ -1004,7 +1015,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            int size = (criteria.getSize() != null && criteria.getSize() > 0) ? criteria.getSize() : 20;
+            int size = (criteria.getSize() != null && criteria.getSize() >= 0) ? criteria.getSize() : 20;
             if (size > Integer.parseInt(appConfig.getMaxAllowedPageSize())) {
                 LOGGER.warn("Page size {} exceeds max allowed {}", size, appConfig.getMaxAllowedPageSize());
                 ProjectUtil.errorResponse(response, "Maximum page size exceeded (max = " + appConfig.getMaxAllowedPageSize() + ").", HttpStatus.BAD_REQUEST);
@@ -1029,6 +1040,24 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 sourceBuilder.fetchSource(criteria.getFields().toArray(new String[0]), null);
             }
 
+            // ---------------- Aggregations ----------------
+            if (!StringUtils.isEmpty(criteria.getGroupBy())) {
+                TermsAggregationBuilder aggregation = AggregationBuilders
+                        .terms("groupedCounts")
+                        .field(criteria.getGroupBy());
+
+                if (Constants.CONTEXT_ID.equalsIgnoreCase(criteria.getGroupBy())) {
+                    TopHitsAggregationBuilder contextNameAgg = AggregationBuilders
+                            .topHits(Constants.CONTEXT_NAME)
+                            .size(1)
+                            .fetchSource(new String[]{Constants.CONTEXT_NAME}, null);
+                    aggregation.subAggregation(contextNameAgg);
+                }
+
+                sourceBuilder.aggregation(aggregation);
+            }
+
+
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
                     .source(sourceBuilder);
 
@@ -1044,6 +1073,31 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             Map<String, Object> content = new HashMap<>();
             content.put(Constants.COUNT, totalHits);
             content.put(Constants.CONTENT, records);
+            // ---------------- Parse Aggregations ----------------
+            if (!StringUtils.isEmpty(criteria.getGroupBy()) && searchResponse.getAggregations() != null) {
+                Terms termsAgg = searchResponse.getAggregations().get("groupedCounts");
+                if (termsAgg != null) {
+                    List<Map<String, Object>> buckets = new ArrayList<>();
+                    for (Terms.Bucket bucket : termsAgg.getBuckets()) {
+                        Map<String, Object> bucketMap = new HashMap<>();
+                        bucketMap.put(criteria.getGroupBy(), bucket.getKeyAsString());
+                        bucketMap.put(Constants.COUNT, bucket.getDocCount());
+
+                        if (Constants.CONTEXT_ID.equalsIgnoreCase(criteria.getGroupBy())) {
+                            ParsedTopHits topHits = bucket.getAggregations().get(Constants.CONTEXT_NAME);
+                            if (topHits != null && topHits.getHits().getHits().length > 0) {
+                                Object contextName = topHits.getHits().getAt(0).getSourceAsMap().get(Constants.CONTEXT_NAME);
+                                if (contextName != null) {
+                                    bucketMap.put(Constants.CONTEXT_NAME, contextName);
+                                }
+                            }
+                        }
+                        buckets.add(bucketMap);
+                    }
+                    content.put("groupedData", buckets);
+                }
+            }
+
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, content);
             response.setResponse(responseMap);
@@ -1056,12 +1110,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         }
     }
 
-    private Map<String, Object> isFormSubmissionExist(String formId, String userId) {
+    private Map<String, Object> isFormSubmissionExist(String formId, String userId, String contextId) {
         try {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId));
+                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)

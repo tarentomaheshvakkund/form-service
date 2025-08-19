@@ -112,6 +112,8 @@ public interface Constants {
         static final String SURVEY_SUBMITTED = "Submitted";
         static final String FORM_RESPONSE_EMPTY = "Form response is empty";
         static final String INVALID_USER_ID = "Invalid userId";
+        static final String CONTEXT_ID_MISSING = "Context ID is missing";
+        static final String CONTEXT_NAME_MISSING = "Context name is missing";
     }
 
     static final String HTTP = "https://";
@@ -174,6 +176,8 @@ public interface Constants {
 	public static final String TOTAL_FIELDS = "totalFields";
     public static final String ADDITIONAL_PROPERTIES = "additionalProperties";
     public static final String SUBMISSION_COUNT = "submissionCount";
+    public static final String CONTEXT_ID = "contextId";
+    public static final String CONTEXT_NAME = "contextName";
 
 
     public static final String KEYSPACE_SUNBIRD = "sunbird";
