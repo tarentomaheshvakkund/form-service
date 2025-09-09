@@ -36,11 +36,10 @@ public class ValidationServiceV2 {
 
     public String validateCreateForm(FormRequest form, String userId, String requestContextType) throws IOException {
 
-        if (StringUtils.isNotBlank(requestContextType) && appConfig.getAllowedformContextTypeList().contains(requestContextType)) {
-            if (requestContextType.equals(Constants.ASSIGNMENT)) {
-                return validateCreateAssignment(form, userId);
-            }
+        if (StringUtils.isNotBlank(requestContextType) && appConfig.getAllowedformContextTypeList().contains(requestContextType) && requestContextType.equals(Constants.ASSIGNMENT)) {
+            return validateCreateAssignment(form, userId);
         }
+
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (MapUtils.isEmpty(userData)) {
             return Constants.ResponseMessages.INVALID_USER_ID;
