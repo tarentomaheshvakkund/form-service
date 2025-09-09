@@ -450,7 +450,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 Map<String, Object> source = hit.getSourceAsMap();
                 String contextType = (String) source.get(Constants.CONTEXT_TYPE);
 
-                if (Constants.FORM.equals(contextType)) {
+                if (Constants.FORM.equals(contextType) || Constants.ASSIGNMENT.equals(contextType)) {
                     formMetadata = new HashMap<>(source);
                     formMetadata.put(Constants.ID, hit.getId());
                 } else {
@@ -513,6 +513,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             data.put(Constants.FIELDS, sortedFields);
             data.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
             data.put(Constants.META, formMetadata.getOrDefault(Constants.META, Collections.emptyList()));
+            data.put(Constants.ADDITIONAL_PROPERTIES, formMetadata.getOrDefault(Constants.ADDITIONAL_PROPERTIES, Collections.emptyMap()));
 
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, data);
