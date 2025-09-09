@@ -34,8 +34,13 @@ public class ValidationServiceV2 {
         UNPUBLISH
     }
 
-    public String validateCreateForm(FormRequest form, String userId) throws IOException {
+    public String validateCreateForm(FormRequest form, String userId, String requestContextType) throws IOException {
 
+        if (StringUtils.isNotBlank(requestContextType) && appConfig.getAllowedformContextTypeList().contains(requestContextType)) {
+            if (requestContextType.equals(Constants.ASSIGNMENT)) {
+                return validateCreateAssignment(form, userId);
+            }
+        }
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (MapUtils.isEmpty(userData)) {
             return Constants.ResponseMessages.INVALID_USER_ID;
@@ -199,5 +204,43 @@ public class ValidationServiceV2 {
         }
         return Constants.ResponseCodes.SUCCESS;
     }
+
+    public String validateCreateAssignment(FormRequest request, String userId) throws IOException {
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (MapUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+
+        if (request == null) {
+            return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
+        }
+
+        if (StringUtils.isBlank(request.getTitle())) {
+            return Constants.ResponseMessages.TITLE_MISSING;
+        }
+
+        Map<String, Object> props = request.getAdditionalProperties();
+        if (MapUtils.isEmpty(props)) {
+            return Constants.ResponseMessages.ADDITIONAL_PROPERTIES_MISSING;
+        }
+
+        if (props.get(Constants.BATCH_ID) == null ||
+                StringUtils.isBlank(props.get(Constants.BATCH_ID).toString())) {
+            return Constants.ResponseMessages.BATCH_ID_MISSING;
+        }
+
+        if (props.get(Constants.COURSE_ID) == null ||
+                StringUtils.isBlank(props.get(Constants.COURSE_ID).toString())) {
+            return Constants.ResponseMessages.COURSE_ID_MISSING;
+        }
+
+        if (props.get(Constants.ASSIGNMENT_URL) == null ||
+                StringUtils.isBlank(props.get(Constants.ASSIGNMENT_URL).toString())) {
+            return Constants.ResponseMessages.ASSIGNMENT_URL_MISSING;
+        }
+
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
 
 }

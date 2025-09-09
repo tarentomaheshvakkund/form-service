@@ -23,6 +23,7 @@ public class FormRequest {
     private Float clientVersion;
     private List<FieldMeta> fields;
     private Map<String, Object> additionalProperties = new HashMap<String, Object>();
+    private String contextType;
 
     @JsonAnyGetter
     public Map<String, Object> getAdditionalProperties() {

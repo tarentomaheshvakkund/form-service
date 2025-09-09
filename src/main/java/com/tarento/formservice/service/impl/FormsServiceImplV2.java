@@ -82,8 +82,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         List<FieldMeta> fields = request.getFields();
 
         try {
+            String requestContextType = request.getContextType();
             LOGGER.info("Starting createForm for formId={} by userId={}", formId, userId);
-            String validation = validationService.validateCreateForm(request, userId);
+            String validation = validationService.validateCreateForm(request, userId, requestContextType);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed for formCreation by userId {}: {}", userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
@@ -91,15 +92,17 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
             validationService.validateFormStatus(request);
 
-            if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
+            if (!CollectionUtils.isEmpty(fields) && fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
                 LOGGER.warn("Form field size exceeded. Max allowed: {}, Provided: {}", appConfig.getMaxAllowedFormFieldsSizeCreate(), fields.size());
                 ProjectUtil.errorResponse(response, "Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSizeCreate(), HttpStatus.BAD_REQUEST);
                 return response;
             }
 
             // Create and index the main form document
-            FormDocument formDoc = buildFormDoc(request, formId, userId);
-            addAdditionalMandatoryFormFields(formDoc);
+            FormDocument formDoc = buildFormDoc(request, formId, userId, requestContextType);
+            if (!Constants.ASSIGNMENT.equals(requestContextType)) {
+                addAdditionalMandatoryFormFields(formDoc);
+            }
             Boolean formSaveResponse = elasticsearchRepo.writeDatatoElastic(formDoc, formObjectId, appConfig.getFormIndexV2());
             if (Boolean.FALSE.equals(formSaveResponse)) {
                 LOGGER.error("Error while saving the form metadata");
@@ -107,32 +110,37 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            // Prepare bulk question documents
-            BulkRequest bulkRequest = new BulkRequest();
-            Gson gson = new Gson();
-            addFieldDocumentsToBulkRequest(fields, formId, bulkRequest, gson);
-            // Bulk insert all question docs
-            BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
-            if (bulkResponse.hasFailures()) {
-                LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
-                // Collect IDs of successfully indexed field docs
-                List<String> successfullyIndexedFieldIds = new ArrayList<>();
-                for (BulkItemResponse itemResponse : bulkResponse.getItems()) {
-                    if (!itemResponse.isFailed()) {
-                        successfullyIndexedFieldIds.add(itemResponse.getId());
-                    }
-                }
-                // Roll back form and successfully indexed fields
-                rollbackFormAndFields(appConfig.getFormIndexV2(), formObjectId, successfullyIndexedFieldIds, client);
-                LOGGER.info("Rollback completed for formId: {}", formId);
-                ProjectUtil.errorResponse(response, "Error while saving the form fields to DB. Partial data was removed.", HttpStatus.INTERNAL_SERVER_ERROR);
-                return response;
-            }
+           if (!CollectionUtils.isEmpty(fields)) {
+               // Prepare bulk question documents
+               BulkRequest bulkRequest = new BulkRequest();
+               Gson gson = new Gson();
+               addFieldDocumentsToBulkRequest(fields, formId, bulkRequest, gson);
+               // Bulk insert all question docs
+               BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
+               if (bulkResponse.hasFailures()) {
+                   LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
+                   // Collect IDs of successfully indexed field docs
+                   List<String> successfullyIndexedFieldIds = new ArrayList<>();
+                   for (BulkItemResponse itemResponse : bulkResponse.getItems()) {
+                       if (!itemResponse.isFailed()) {
+                           successfullyIndexedFieldIds.add(itemResponse.getId());
+                       }
+                   }
+                   // Roll back form and successfully indexed fields
+                   rollbackFormAndFields(appConfig.getFormIndexV2(), formObjectId, successfullyIndexedFieldIds, client);
+                   LOGGER.info("Rollback completed for formId: {}", formId);
+                   ProjectUtil.errorResponse(response, "Error while saving the form fields to DB. Partial data was removed.", HttpStatus.INTERNAL_SERVER_ERROR);
+                   return response;
+               }
+           }
 
-            LOGGER.info("Form created successfully with ID: {} and {} fields", formId, fields.size());
+            LOGGER.info("Form created successfully with ID: {} ", formId);
             data.put(Constants.FORM_ID, formId);
             data.put(Constants.FORM_OBJECT_ID, formObjectId);
-            data.put(Constants.TOTAL_FIELDS, fields.size());
+            if (fields != null) {
+                data.put(Constants.TOTAL_FIELDS, fields.size());
+            }
+
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, data);
             response.setResponse(responseMap);
@@ -161,9 +169,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         return fieldContextTypeMap.get(field.getFieldType());
     }
 
-    private FormDocument buildFormDoc(FormRequest request, String formId, String userId) {
+    private FormDocument buildFormDoc(FormRequest request, String formId, String userId, String requestContextType) {
+        String contextType = !StringUtils.isEmpty(requestContextType)
+                ? requestContextType
+                : Constants.FORM;
         return FormDocument.builder()
-                .contextType(Constants.FORM)
+                .contextType(contextType)
                 .formId(formId)
                 .title(request.getTitle())
                 .status(Constants.PUBLISH)
@@ -172,6 +183,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 .createdDate(System.currentTimeMillis())
                 .createdBy(userId)
                 .meta(request.getMeta())
+                .additionalProperties(request.getAdditionalProperties())
                 .build();
     }
 
