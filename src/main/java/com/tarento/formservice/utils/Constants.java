@@ -119,6 +119,7 @@ public interface Constants {
         public static final String BATCH_ID_MISSING = "BatchId is required";
         public static final String COURSE_ID_MISSING = "CourseId is required";
         public static final String ASSIGNMENT_URL_MISSING = "AssignmentUrl is required";
+        static final String SUBMIT_URL_MISSING = "submitUrl is missing";
 
     }
 
@@ -224,6 +225,11 @@ public interface Constants {
     public static final String BATCH_ID = "batchId";
     public static final String COURSE_ID = "courseId";
     public static final String ASSIGNMENT_URL = "assignmentUrl";
+    public static final String EVALUATED = "EVALUATED";
+    public static final String TOTAL_MARKS_GIVEN = "marksGiven";
+    public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
+    public static final String INSTRUCTOR_ID = "instructorId";
+    public static final String MAXIMUM_MARKS = "maximumMarks";
 
 
     interface ServiceTypes {

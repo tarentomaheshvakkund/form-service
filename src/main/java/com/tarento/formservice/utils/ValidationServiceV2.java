@@ -1,9 +1,6 @@
 package com.tarento.formservice.utils;
 
-import com.tarento.formservice.modelsv2.FieldMeta;
-import com.tarento.formservice.modelsv2.FormRequest;
-import com.tarento.formservice.modelsv2.FormSubmissionRequest;
-import com.tarento.formservice.modelsv2.QuestionResponse;
+import com.tarento.formservice.modelsv2.*;
 import com.tarento.formservice.service.UtilityService;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang.StringUtils;
@@ -243,5 +240,34 @@ public class ValidationServiceV2 {
         return Constants.ResponseCodes.SUCCESS;
     }
 
+    public String validateFeedback(FeedbackRequest submitRequest, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getContextId())) {
+            return Constants.ResponseMessages.CONTEXT_ID_MISSING;
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public String validateAnswerForAssignment(FormSubmissionRequest submitRequest, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getSubmitUrl())) {
+            return Constants.ResponseMessages.SUBMIT_URL_MISSING;
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
 
 }
