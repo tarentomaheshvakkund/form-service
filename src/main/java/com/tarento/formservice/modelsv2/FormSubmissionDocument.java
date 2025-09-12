@@ -24,5 +24,6 @@ public class FormSubmissionDocument {
     private Date updatedDate;
     private List<QuestionResponse> responses;
     private Map<String, Object> submissionMeta;
+    private String submitUrl;
 }
 

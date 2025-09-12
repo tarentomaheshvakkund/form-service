@@ -757,11 +757,31 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         try {
             LOGGER.info("Starting form submission for formId={} by userId={}", request.getFormId(), userId);
-            String validation = validationService.validateSubmittedForm(request, userId);
-            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
-                LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
-                ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
-                return response;
+            String finalContextId = request.getContextId();
+            Map<String, Object> formInfo = getFormInfoByFormId(request.getFormId());
+            boolean skipValidation = false;
+            if (formInfo != null) {
+                String contextType = (String) formInfo.get(Constants.CONTEXT_TYPE);
+                if (Constants.ASSIGNMENT.equalsIgnoreCase(contextType)) {
+                    skipValidation = true;
+
+                    String courseId = (String) formInfo.get(Constants.COURSE_ID);
+                    if (!StringUtils.isEmpty(courseId)) {
+                        finalContextId = courseId;
+                        LOGGER.info("Overriding contextId with courseId={} from formInfo", finalContextId);
+                    } else {
+                        LOGGER.warn("Form {} is assignment type but courseId not found in formInfo. Using request contextId.",
+                                request.getFormId());
+                    }
+                }
+            }
+            if (!skipValidation) {
+                String validation = validationService.validateSubmittedForm(request, userId);
+                if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                    LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
+                    ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
+                    return response;
+                }
             }
             // 1️⃣ Determine status: use provided or default to SUBMITTED
             String status = StringUtils.isEmpty(request.getStatus())
@@ -784,7 +804,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // 3️⃣ Build the form submission document
             FormSubmissionDocument submission = FormSubmissionDocument.builder()
                     .formId(request.getFormId())
-                    .contextId(request.getContextId())
+                    .contextId(finalContextId)
                     .contextName(request.getContextName())
                     .version(request.getVersion())
                     .status(status)
@@ -792,11 +812,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .createdDate(new Date())
                     .responses(normalizedResponses)
                     .submissionMeta(request.getSubmissionMeta())
+                    .submitUrl(request.getSubmitUrl())
                     .build();
 
             // 5️⃣ Prepare and execute IndexRequest
             String docId = null;
-            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, request.getContextId());
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, finalContextId);
             if (MapUtils.isNotEmpty(existingSubmission)) {
                 docId = existingSubmission.get(Constants.DOC_ID).toString();
                 submission.setUpdatedBy(userId);
@@ -1128,8 +1149,10 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId));
+            if (!StringUtils.isEmpty(contextId)) {
+                query.must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+            }
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
@@ -1159,6 +1182,45 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
     private boolean isInvalid(String value) {
         return org.apache.commons.lang3.StringUtils.isBlank(value);
+    }
+
+    private Map<String, Object> getFormInfoByFormId(String formId) {
+        try {
+            SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndexV2());
+
+            BoolQueryBuilder query = QueryBuilders.boolQuery()
+                    .filter(QueryBuilders.termQuery(Constants.FORM_ID, formId));
+
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                    .query(query)
+                    .size(1);
+
+            searchRequest.source(sourceBuilder);
+
+            SearchResponse response = elasticsearchRepo.executeSearchRequest(searchRequest);
+
+            if (response.getHits().getTotalHits() > 0) {
+                SearchHit hit = response.getHits().getAt(0);
+                Map<String, Object> source = hit.getSourceAsMap();
+
+                Map<String, Object> result = new HashMap<>();
+                result.put(Constants.CONTEXT_TYPE, source.get(Constants.CONTEXT_TYPE));
+
+                // nested additionalProperties
+                Object additionalPropsObj = source.get(Constants.ADDITIONAL_PROPERTIES);
+                if (additionalPropsObj instanceof Map) {
+                    Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                    result.put(Constants.COURSE_ID, additionalProps.get(Constants.COURSE_ID));
+                } else {
+                    result.put(Constants.COURSE_ID, null);
+                }
+
+                return result;
+            }
+        } catch (Exception e) {
+            LOGGER.error("Error while fetching form by formId={}", formId, e);
+        }
+        return null;
     }
 
 }
