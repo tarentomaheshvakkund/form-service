@@ -545,7 +545,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery()
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
+                    .should(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM))
+                    .should(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.ASSIGNMENT))
+                    .minimumShouldMatch(1);
 
             if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
                 MultiMatchQueryBuilder multiMatchQuery = QueryBuilders.multiMatchQuery(criteria.getQuery())
@@ -637,7 +639,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
                 String formId = String.valueOf(form.get(Constants.FORM_ID));
-                if (includeFields) {
+                String contextType = String.valueOf(form.get(Constants.CONTEXT_TYPE));
+                if (includeFields && !Constants.ASSIGNMENT.equalsIgnoreCase(contextType)) {
                     List<Map<String, Object>> fields = formFieldsMap.getOrDefault(formId, Collections.emptyList());
                     form.put(Constants.FIELDS, fields);
                 }
@@ -1223,4 +1226,67 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         return null;
     }
 
+    @Override
+    public ApiResponse saveFeedback(FeedbackRequest request, String userId) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.feedback", "1.0");
+        Map<String, Object> data = new HashMap<>();
+        try {
+            LOGGER.info("Starting feedback submission by userId={}", userId);
+            String validation = validationService.validateFeedback(request, userId);
+            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for feedback submission. userId={}, reason={}", userId, validation);
+                ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
+                return response;
+            }
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, request.getContextId());
+            if (MapUtils.isEmpty(existingSubmission))
+            {
+                ProjectUtil.errorResponse(response, "No submission found for formId=" + request.getFormId(),
+                        HttpStatus.NOT_FOUND);
+                return response;
+            }
+            String docId = existingSubmission.get(Constants.DOC_ID).toString();
+            existingSubmission.remove(Constants.DOC_ID);
+            FormSubmissionDocument submission = objectMapper.convertValue(existingSubmission, FormSubmissionDocument.class);
+
+            // 4️⃣ Update fields
+            String status = Constants.EVALUATED;
+            if (!StringUtils.isEmpty(request.getStatus())
+                    && "Evaluated".equalsIgnoreCase(request.getStatus())) {
+                status = request.getStatus().toUpperCase();
+            }
+            submission.setStatus(status);
+            submission.setUpdatedBy(request.getInstructorId());
+            submission.setUpdatedDate(new Date());
+
+            Map<String, Object> submissionMeta = new HashMap<>();
+            submissionMeta.put(Constants.TOTAL_MARKS, request.getTotalMarks());
+            submissionMeta.put(Constants.INSTRUCTOR_FEEDBACK, request.getInstructorFeedback());
+            submissionMeta.put(Constants.INSTRUCTOR_ID, userId);
+            submission.setSubmissionMeta(submissionMeta);
+
+            // 5️⃣ Index again (overwrite existing doc)
+            String json = objectMapper.writeValueAsString(submission);
+            IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
+                    .source(json, XContentType.JSON);
+
+            IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
+
+            // 6️⃣ Prepare API response
+            data.put(Constants.DOCUMENT_ID, esResponse.getId());
+            data.put(Constants.FORM_ID, request.getFormId());
+            data.put(Constants.SAVED_STATUS, submission.getStatus());
+            Map<String, Object> responseMap = new HashMap<>();
+            responseMap.put(Constants.RESPONSE, data);
+            response.setResponse(responseMap);
+
+            LOGGER.info("Feedback submission [{}] saved successfully. Doc ID: {}", request.getFormId(), esResponse.getId());
+            return response;
+        }catch (Exception e) {
+            LOGGER.error("Error while submitting feedback: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error while submitting feedback: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
 }

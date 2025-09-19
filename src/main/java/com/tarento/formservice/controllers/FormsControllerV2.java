@@ -1,6 +1,7 @@
 package com.tarento.formservice.controllers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.tarento.formservice.modelsv2.FeedbackRequest;
 import com.tarento.formservice.modelsv2.FormRequest;
 import com.tarento.formservice.modelsv2.FormSubmissionRequest;
 import com.tarento.formservice.modelsv2.SearchCriteria;
@@ -79,6 +80,15 @@ public class FormsControllerV2 {
     @PostMapping(value = PathRoutes.FormServiceApi.FORM_SUBMISSION_SEARCH)
     public ResponseEntity<?> searchUserFeedbackForms(@RequestBody SearchCriteria criteria) throws JsonProcessingException {
         ApiResponse response = formsService.searchUserFeedbackForms(criteria);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
+    @PostMapping(value = PathRoutes.FormServiceApi.UPDATE_ASSIGNMENT_FEEDBACK)
+    public ResponseEntity<?> updateAssignmentFeedback(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @RequestBody FeedbackRequest request) throws IOException {
+
+        ApiResponse response = formsService.saveFeedback(request, userId);
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 

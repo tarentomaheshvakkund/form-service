@@ -220,6 +220,10 @@ public interface Constants {
     public static final String BATCH_ID = "batchId";
     public static final String COURSE_ID = "courseId";
     public static final String ASSIGNMENT_URL = "assignmentUrl";
+    public static final String EVALUATED = "EVALUATED";
+    public static final String TOTAL_MARKS = "totalMarks";
+    public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
+    public static final String INSTRUCTOR_ID = "instructorId";
 
 
     interface ServiceTypes {
