@@ -119,6 +119,8 @@ public interface Constants {
         public static final String BATCH_ID_MISSING = "BatchId is required";
         public static final String COURSE_ID_MISSING = "CourseId is required";
         public static final String ASSIGNMENT_URL_MISSING = "AssignmentUrl is required";
+        static final String SUBMIT_URL_MISSING = "submitUrl is missing";
+        static final String MISSING_ASSIGNMENT_SUBMISSION_STATUS = "Status is missing. required status: IN-PROGRESS or SUBMITTED.";
 
     }
 
@@ -224,6 +226,7 @@ public interface Constants {
     public static final String TOTAL_MARKS = "totalMarks";
     public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
     public static final String INSTRUCTOR_ID = "instructorId";
+    public static final String IN_PROGRESS = "IN-PROGRESS";
 
 
     interface ServiceTypes {

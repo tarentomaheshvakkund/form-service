@@ -253,4 +253,22 @@ public class ValidationServiceV2 {
         return Constants.ResponseCodes.SUCCESS;
     }
 
+    public String validateAnswerForAssignment(FormSubmissionRequest submitRequest, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getSubmitUrl())) {
+            return Constants.ResponseMessages.SUBMIT_URL_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getStatus())) {
+            return Constants.ResponseMessages.MISSING_ASSIGNMENT_SUBMISSION_STATUS;
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
 }

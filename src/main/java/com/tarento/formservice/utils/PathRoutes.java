@@ -41,6 +41,8 @@ public interface PathRoutes {
 		final String SEARCH_FORMS = "/searchForms";
 		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys";
         final String UPDATE_ASSIGNMENT_FEEDBACK = "/save/assignmentFeedback";
+        final String PREVIEW_ANSWER_ASSIGNMENT = "/{formId}/answer";
+        final String SUBMIT_ANSWER_ASSIGNMENT = "/{formId}/submit";
 	}
 
 	public interface JsonFormServiceApi {

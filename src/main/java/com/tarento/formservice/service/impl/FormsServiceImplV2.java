@@ -760,31 +760,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         try {
             LOGGER.info("Starting form submission for formId={} by userId={}", request.getFormId(), userId);
-            String finalContextId = request.getContextId();
-            Map<String, Object> formInfo = getFormInfoByFormId(request.getFormId());
-            boolean skipValidation = false;
-            if (formInfo != null) {
-                String contextType = (String) formInfo.get(Constants.CONTEXT_TYPE);
-                if (Constants.ASSIGNMENT.equalsIgnoreCase(contextType)) {
-                    skipValidation = true;
-
-                    String courseId = (String) formInfo.get(Constants.COURSE_ID);
-                    if (!StringUtils.isEmpty(courseId)) {
-                        finalContextId = courseId;
-                        LOGGER.info("Overriding contextId with courseId={} from formInfo", finalContextId);
-                    } else {
-                        LOGGER.warn("Form {} is assignment type but courseId not found in formInfo. Using request contextId.",
-                                request.getFormId());
-                    }
-                }
-            }
-            if (!skipValidation) {
-                String validation = validationService.validateSubmittedForm(request, userId);
-                if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
-                    LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
-                    ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
-                    return response;
-                }
+            String validation = validationService.validateSubmittedForm(request, userId);
+            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
+                ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
+                return response;
             }
             // 1️⃣ Determine status: use provided or default to SUBMITTED
             String status = StringUtils.isEmpty(request.getStatus())
@@ -807,7 +787,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // 3️⃣ Build the form submission document
             FormSubmissionDocument submission = FormSubmissionDocument.builder()
                     .formId(request.getFormId())
-                    .contextId(finalContextId)
+                    .contextId(request.getContextId())
                     .contextName(request.getContextName())
                     .version(request.getVersion())
                     .status(status)
@@ -815,12 +795,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .createdDate(new Date())
                     .responses(normalizedResponses)
                     .submissionMeta(request.getSubmissionMeta())
-                    .submitUrl(request.getSubmitUrl())
                     .build();
 
             // 5️⃣ Prepare and execute IndexRequest
             String docId = null;
-            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, finalContextId);
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, request.getContextId());
             if (MapUtils.isNotEmpty(existingSubmission)) {
                 docId = existingSubmission.get(Constants.DOC_ID).toString();
                 submission.setUpdatedBy(userId);
@@ -1152,10 +1131,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId));
-            if (!StringUtils.isEmpty(contextId)) {
-                query.must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
-            }
+                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
@@ -1289,4 +1267,185 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             return response;
         }
     }
+
+    @Override
+    public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.processAssignmentAnswer", "1.0");
+        try {
+            LOGGER.info("Starting process to preview/submit assignment answer for formId={} by userId={}", request.getFormId(), userId);
+
+            // 1️⃣ Validate request
+            String validation = validationService.validateAnswerForAssignment(request, userId);
+            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
+                ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            // 2️⃣ Ensure form exists & is assignment type
+            Map<String, Object> formInfo = getFormInfoByFormId(request.getFormId());
+            if (MapUtils.isEmpty(formInfo)) {
+                LOGGER.warn("Assignment not found for formId={}", request.getFormId());
+                ProjectUtil.errorResponse(response,
+                        "Assignment not found for formId=" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
+            if (!Constants.ASSIGNMENT.equalsIgnoreCase((String) formInfo.get(Constants.CONTEXT_TYPE))) {
+                LOGGER.warn("Form is not of type assignment. formId={}", request.getFormId());
+                ProjectUtil.errorResponse(response,
+                        "Form is not of type assignment. formId=" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            // 3️⃣ Status check
+            String status = request.getStatus();
+            String courseId = (String) formInfo.get(Constants.COURSE_ID);
+
+            switch (status.toUpperCase()) {
+                case Constants.IN_PROGRESS:
+                    return handlePreviewSubmission(request, userId, courseId, Constants.IN_PROGRESS);
+
+                case Constants.SUBMITTED_CAPS:
+                    return handleFinalSubmission(request, userId, courseId, Constants.SUBMITTED_CAPS);
+
+                default:
+                    LOGGER.warn("Invalid status={} for formId={}", status, request.getFormId());
+                    ProjectUtil.errorResponse(response,
+                            "Invalid status: " + status + ". Only IN-PROGRESS or SUBMITTED are allowed.",
+                            HttpStatus.BAD_REQUEST);
+                    return response;
+            }
+
+        } catch (Exception e) {
+            LOGGER.error("Error while processing assignment answer: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error while processing assignment answer: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+
+    public ApiResponse handlePreviewSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.handlePreviewSubmission", "1.0");
+        try {
+            LOGGER.info("Handling PREVIEW for formId={} userId={}", request.getFormId(), userId);
+
+            FormSubmissionDocument submission = FormSubmissionDocument.builder()
+                    .formId(request.getFormId())
+                    .contextId(courseId)
+                    .status(status)
+                    .createdBy(userId)
+                    .createdDate(new Date())
+                    .submitUrl(request.getSubmitUrl())
+                    .submissionMeta(request.getSubmissionMeta())
+                    .build();
+
+            String docId;
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, courseId);
+            if (MapUtils.isNotEmpty(existingSubmission)) {
+                String existingStatus = (String) existingSubmission.get(Constants.STATUS);
+
+                if (Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingStatus)) {
+                    LOGGER.warn("User {} tried PREVIEW but already SUBMITTED", userId);
+                    ProjectUtil.errorResponse(response, "Assignment already submitted. Preview not allowed.",
+                            HttpStatus.BAD_REQUEST);
+                    return response;
+                }
+
+                docId = existingSubmission.get(Constants.DOC_ID).toString();
+                submission.setUpdatedBy(userId);
+                submission.setUpdatedDate(new Date());
+            } else {
+                docId = UUID.randomUUID().toString();
+                LOGGER.info("Creating new PREVIEW docId={}", docId);
+            }
+
+            return saveSubmissionToEs(submission, docId, request.getFormId(), status, response);
+
+        } catch (Exception e) {
+            LOGGER.error("Error in preview submission: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error in preview submission: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+    public ApiResponse handleFinalSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.handleFinalSubmission", "1.0");
+        try {
+            LOGGER.info("Handling FINAL SUBMIT for formId={} userId={}", request.getFormId(), userId);
+
+            FormSubmissionDocument submission = FormSubmissionDocument.builder()
+                    .formId(request.getFormId())
+                    .contextId(courseId)
+                    .status(status)
+                    .createdBy(userId)
+                    .submitUrl(request.getSubmitUrl())
+                    .submissionMeta(request.getSubmissionMeta())
+                    .build();
+
+            String docId;
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, courseId);
+            if (MapUtils.isNotEmpty(existingSubmission)) {
+                String existingStatus = (String) existingSubmission.get(Constants.STATUS);
+
+                if (Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingStatus)) {
+                    LOGGER.warn("User {} tried RESUBMIT but already SUBMITTED", userId);
+                    ProjectUtil.errorResponse(response, "Assignment already submitted. Resubmission not allowed.",
+                            HttpStatus.BAD_REQUEST);
+                    return response;
+                }
+
+                Object docIdObj = existingSubmission.get(Constants.DOC_ID);
+                docId = (docIdObj != null) ? docIdObj.toString() : UUID.randomUUID().toString();
+
+                // preserve original createdDate if available
+                Object createdDateObj = existingSubmission.get(Constants.CREATED_DATE);
+                if (createdDateObj instanceof Date) {
+                    submission.setCreatedDate((Date) createdDateObj);
+                } else {
+                    submission.setCreatedDate(new Date());
+                }
+                submission.setUpdatedBy(userId);
+                submission.setUpdatedDate(new Date());
+            } else {
+                docId = UUID.randomUUID().toString();
+                submission.setCreatedDate(new Date());
+                LOGGER.info("Creating fresh SUBMITTED docId={}", docId);
+            }
+
+            return saveSubmissionToEs(submission, docId, request.getFormId(), status, response);
+
+        } catch (Exception e) {
+            LOGGER.error("Error in final submission: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error in final submission: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+    private ApiResponse saveSubmissionToEs(FormSubmissionDocument submission, String docId,
+                                           String formId, String status, ApiResponse response) throws IOException {
+        String json = objectMapper.writeValueAsString(submission);
+        IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
+                .source(json, XContentType.JSON);
+
+        IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put(Constants.DOCUMENT_ID, esResponse.getId());
+        data.put(Constants.FORM_ID, formId);
+        data.put(Constants.SAVED_STATUS, status);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        responseMap.put(Constants.RESPONSE, data);
+        response.setResponse(responseMap);
+
+        LOGGER.info("Saved assignment [{}] with status={} docId={}", formId, status, esResponse.getId());
+        return response;
+    }
+
+
 }

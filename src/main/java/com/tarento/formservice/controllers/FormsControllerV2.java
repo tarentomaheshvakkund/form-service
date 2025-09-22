@@ -92,4 +92,27 @@ public class FormsControllerV2 {
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 
+    @PutMapping(value = PathRoutes.FormServiceApi.PREVIEW_ANSWER_ASSIGNMENT)
+    public ResponseEntity<?> saveOrUpdateAnswer(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @PathVariable(Constants.FORM_ID) String formId,
+            @RequestBody FormSubmissionRequest request) throws IOException {
+
+        request.setFormId(formId);
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
+
+    @PostMapping(value = PathRoutes.FormServiceApi.SUBMIT_ANSWER_ASSIGNMENT)
+    public ResponseEntity<?> submitAnswer(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @PathVariable(Constants.FORM_ID) String formId,
+            @RequestBody FormSubmissionRequest request) throws IOException {
+        request.setFormId(formId);
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
+
 }
