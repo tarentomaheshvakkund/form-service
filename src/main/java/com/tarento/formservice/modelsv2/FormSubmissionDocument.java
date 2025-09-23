@@ -15,10 +15,10 @@ public class FormSubmissionDocument {
     private String formId;
     private String contextId;
     private String contextName;
-    private String applicationId; // Optional, based on your mapping
+    private String applicationId; // Optional
     private Integer version;
     private String status;
-    private String submittedBy; // user id or email
+    private String submittedBy; // user id
     private String fullName;    // user full name
     private Date submittedDate;
     private String updatedBy;
