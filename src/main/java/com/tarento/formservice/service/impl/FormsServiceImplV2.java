@@ -744,7 +744,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         try {
             LOGGER.info("Starting form submission for formId={} by userId={}", request.getFormId(), userId);
-            String validation = validationService.validateSubmittedForm(request, userId);
+            Map<String, Object> userInfo = new HashMap<>();
+            String validation = validationService.validateSubmittedForm(request, userId, userInfo);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -775,10 +776,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .contextName(request.getContextName())
                     .version(request.getVersion())
                     .status(status)
-                    .createdBy(userId)
-                    .createdDate(new Date())
+                    .submittedBy(userId)
+                    .submittedDate(new Date())
                     .responses(normalizedResponses)
                     .submissionMeta(request.getSubmissionMeta())
+                    .fullName((String) userInfo.get(Constants.FULL_NAME))
                     .build();
 
             // 5️⃣ Prepare and execute IndexRequest
@@ -880,14 +882,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
                     .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
                     .must(QueryBuilders.termQuery(Constants.STATUS, status));
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
                     .size(1)
-                    .sort(Constants.CREATED_DATE, SortOrder.DESC);
+                    .sort(Constants.SUBMITTED_DATE, SortOrder.DESC);
 
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
                     .source(sourceBuilder);
@@ -992,6 +994,16 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery();
+
+            if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
+                MultiMatchQueryBuilder multiMatchQuery = QueryBuilders.multiMatchQuery(criteria.getQuery())
+                        .field("fullName.prefix", 2.0f)        // Autocomplete (edge_ngram)
+                        .field("fullName", 1.5f)               // Fuzzy/substring (ngram or standard)
+                        .field("fullName.keyword", 1.0f)       // Exact match
+                        .type(MultiMatchQueryBuilder.Type.BEST_FIELDS)
+                        .fuzziness(Fuzziness.AUTO);         // Typo tolerance
+                queryBuilder.must(multiMatchQuery);
+            }
 
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
@@ -1115,13 +1127,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
                     .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
                     .size(1)
-                    .sort(Constants.CREATED_DATE, SortOrder.DESC)
+                    .sort(Constants.SUBMITTED_DATE, SortOrder.DESC)
                     .fetchSource(true); // get the full _source (more useful)
 
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())

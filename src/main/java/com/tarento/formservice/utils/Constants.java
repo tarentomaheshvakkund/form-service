@@ -129,6 +129,7 @@ public interface Constants {
     public static final String APPLICATION_ID = "applicationId";
     public static final String STATUS = "status";
     public static final String CREATED_BY = "createdBy";
+    public static final String SUBMITTED_BY = "submittedBy";
     public static final String ASSIGNED_TO = "assignedTo";
     public static final String TIMESTAMP = "timestamp";
     public static final String EMPTY_SET = "emptySet";
@@ -150,6 +151,7 @@ public interface Constants {
     public static final String MANDATORY_FIELDS = "mandatoryFields";
     public static final String CLIENT_VERSION = "clientVersion";
     public static final String CREATED_DATE = "createdDate";
+    public static final String SUBMITTED_DATE = "submittedDate";
     public static final String UPDATED_DATE = "updatedDate";
     public static final String UPDATED_BY = "updatedBy";
     public static final String VERSION = "version";
@@ -178,6 +180,8 @@ public interface Constants {
     public static final String SUBMISSION_COUNT = "submissionCount";
     public static final String CONTEXT_ID = "contextId";
     public static final String CONTEXT_NAME = "contextName";
+    public static final String FULL_NAME = "fullName";
+    public static final String FIRST_NAME = "firstName";
 
 
     public static final String KEYSPACE_SUNBIRD = "sunbird";

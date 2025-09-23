@@ -115,11 +115,13 @@ public class ValidationServiceV2 {
 
     }
 
-    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId) throws IOException {
+    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId, Map<String, Object> userInfo) throws IOException {
 
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (CollectionUtils.isEmpty(userData)) {
             return Constants.ResponseMessages.INVALID_USER_ID;
+        }else {
+            userInfo.put(Constants.FULL_NAME, userData.get(Constants.FIRST_NAME));
         }
         if (submitRequest == null) {
             return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;

@@ -18,8 +18,9 @@ public class FormSubmissionDocument {
     private String applicationId; // Optional, based on your mapping
     private Integer version;
     private String status;
-    private String createdBy;
-    private Date createdDate;
+    private String submittedBy; // user id or email
+    private String fullName;    // user full name
+    private Date submittedDate;
     private String updatedBy;
     private Date updatedDate;
     private List<QuestionResponse> responses;
