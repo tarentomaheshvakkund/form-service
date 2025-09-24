@@ -64,7 +64,7 @@ public class FormsControllerV2 {
             @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
             @RequestParam(Constants.FORM_ID) String formId,
             @RequestParam(Constants.CONTEXT_ID) String contextId,
-            @RequestParam(Constants.STATUS) String status) throws IOException {
+            @RequestParam(value = Constants.STATUS, required = false) String status) throws IOException {
 
         ApiResponse response = formsService.getUserSavedForm(formId, status, userId, contextId);
         return new ResponseEntity<>(response, response.getResponseCode());
@@ -95,11 +95,8 @@ public class FormsControllerV2 {
     @PutMapping(value = PathRoutes.FormServiceApi.PREVIEW_ANSWER_ASSIGNMENT)
     public ResponseEntity<?> saveOrUpdateAnswer(
             @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
-            @PathVariable(Constants.FORM_ID) String formId,
             @RequestBody FormSubmissionRequest request) throws IOException {
-
-        request.setFormId(formId);
-        ApiResponse response = formsService.processAssignmentAnswer(request, userId);
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId, true);
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 
@@ -107,10 +104,8 @@ public class FormsControllerV2 {
     @PostMapping(value = PathRoutes.FormServiceApi.SUBMIT_ANSWER_ASSIGNMENT)
     public ResponseEntity<?> submitAnswer(
             @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
-            @PathVariable(Constants.FORM_ID) String formId,
             @RequestBody FormSubmissionRequest request) throws IOException {
-        request.setFormId(formId);
-        ApiResponse response = formsService.processAssignmentAnswer(request, userId);
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId, false);
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 

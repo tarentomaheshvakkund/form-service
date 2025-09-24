@@ -227,6 +227,8 @@ public interface Constants {
     public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
     public static final String INSTRUCTOR_ID = "instructorId";
     public static final String IN_PROGRESS = "IN-PROGRESS";
+    public static final String SUBMITTED_BY = "submittedBy";
+    public static final String SUBMITTED_DATE = "submittedDate";
 
 
     interface ServiceTypes {

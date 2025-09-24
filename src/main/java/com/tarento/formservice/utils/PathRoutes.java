@@ -40,9 +40,9 @@ public interface PathRoutes {
 		final String UNTAG_FORM_TO_COURSE = "/untagFormToCourse";
 		final String SEARCH_FORMS = "/searchForms";
 		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys";
-        final String UPDATE_ASSIGNMENT_FEEDBACK = "/save/assignmentFeedback";
-        final String PREVIEW_ANSWER_ASSIGNMENT = "/{formId}/answer";
-        final String SUBMIT_ANSWER_ASSIGNMENT = "/{formId}/submit";
+        final String UPDATE_ASSIGNMENT_FEEDBACK = "/feedback";
+        final String PREVIEW_ANSWER_ASSIGNMENT = "/answer";
+        final String SUBMIT_ANSWER_ASSIGNMENT = "/submit";
 	}
 
 	public interface JsonFormServiceApi {

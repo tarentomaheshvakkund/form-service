@@ -265,9 +265,6 @@ public class ValidationServiceV2 {
         if (StringUtils.isBlank(submitRequest.getSubmitUrl())) {
             return Constants.ResponseMessages.SUBMIT_URL_MISSING;
         }
-        if (StringUtils.isBlank(submitRequest.getStatus())) {
-            return Constants.ResponseMessages.MISSING_ASSIGNMENT_SUBMISSION_STATUS;
-        }
         return Constants.ResponseCodes.SUCCESS;
     }
 

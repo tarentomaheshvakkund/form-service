@@ -450,7 +450,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 Map<String, Object> source = hit.getSourceAsMap();
                 String contextType = (String) source.get(Constants.CONTEXT_TYPE);
 
-                if (Constants.FORM.equals(contextType) || Constants.ASSIGNMENT.equals(contextType)) {
+                if (Constants.FORM.equals(contextType)) {
                     formMetadata = new HashMap<>(source);
                     formMetadata.put(Constants.ID, hit.getId());
                 } else {
@@ -513,7 +513,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             data.put(Constants.FIELDS, sortedFields);
             data.put(Constants.MANDATORY_FIELDS, flattenedMandatoryFields);
             data.put(Constants.META, formMetadata.getOrDefault(Constants.META, Collections.emptyList()));
-            data.put(Constants.ADDITIONAL_PROPERTIES, formMetadata.getOrDefault(Constants.ADDITIONAL_PROPERTIES, Collections.emptyMap()));
 
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, data);
@@ -896,14 +895,17 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
-                    .must(QueryBuilders.termQuery(Constants.STATUS, status));
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+            if (status != null && !status.isEmpty()) {
+                query.must(QueryBuilders.termQuery(Constants.STATUS, status));
+            }
+
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
                     .size(1)
-                    .sort(Constants.CREATED_DATE, SortOrder.DESC);
+                    .sort(Constants.SUBMITTED_DATE, SortOrder.DESC);
 
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
                     .source(sourceBuilder);
@@ -1131,14 +1133,13 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             // Build query
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                    .must(QueryBuilders.termQuery(Constants.CREATED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
                     .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
-
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
                     .size(1)
-                    .sort(Constants.CREATED_DATE, SortOrder.DESC)
+                    .sort(Constants.SUBMITTED_DATE, SortOrder.DESC)
                     .fetchSource(true); // get the full _source (more useful)
 
             SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
@@ -1269,10 +1270,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
     }
 
     @Override
-    public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId) throws IOException {
+    public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId, boolean isDraft) throws IOException {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.processAssignmentAnswer", "1.0");
         try {
-            LOGGER.info("Starting process to preview/submit assignment answer for formId={} by userId={}", request.getFormId(), userId);
+            LOGGER.info("Starting process to {} assignment answer for formId={} by userId={}",
+                    (isDraft ? "preview" : "submit"), request.getFormId(), userId);
 
             // 1️⃣ Validate request
             String validation = validationService.validateAnswerForAssignment(request, userId);
@@ -1298,24 +1300,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         HttpStatus.BAD_REQUEST);
                 return response;
             }
-
-            // 3️⃣ Status check
-            String status = request.getStatus();
             String courseId = (String) formInfo.get(Constants.COURSE_ID);
 
-            switch (status.toUpperCase()) {
-                case Constants.IN_PROGRESS:
-                    return handlePreviewSubmission(request, userId, courseId, Constants.IN_PROGRESS);
-
-                case Constants.SUBMITTED_CAPS:
-                    return handleFinalSubmission(request, userId, courseId, Constants.SUBMITTED_CAPS);
-
-                default:
-                    LOGGER.warn("Invalid status={} for formId={}", status, request.getFormId());
-                    ProjectUtil.errorResponse(response,
-                            "Invalid status: " + status + ". Only IN-PROGRESS or SUBMITTED are allowed.",
-                            HttpStatus.BAD_REQUEST);
-                    return response;
+            if (isDraft) {
+                return handlePreviewSubmission(request, userId, courseId, Constants.DRAFT);
+            } else {
+                return handleFinalSubmission(request, userId, courseId, Constants.SUBMITTED_CAPS);
             }
 
         } catch (Exception e) {
