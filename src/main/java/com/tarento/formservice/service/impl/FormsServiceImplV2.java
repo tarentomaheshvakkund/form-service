@@ -759,7 +759,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
         try {
             LOGGER.info("Starting form submission for formId={} by userId={}", request.getFormId(), userId);
-            String validation = validationService.validateSubmittedForm(request, userId);
+            Map<String, Object> userInfo = new HashMap<>();
+            String validation = validationService.validateSubmittedForm(request, userId, userInfo);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed for form submission. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -790,10 +791,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .contextName(request.getContextName())
                     .version(request.getVersion())
                     .status(status)
-                    .createdBy(userId)
-                    .createdDate(new Date())
+                    .submittedBy(userId)
+                    .submittedDate(new Date())
                     .responses(normalizedResponses)
                     .submissionMeta(request.getSubmissionMeta())
+                    .fullName((String) userInfo.get(Constants.FULL_NAME))
                     .build();
 
             // 5️⃣ Prepare and execute IndexRequest
@@ -896,7 +898,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
                     .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
+                    .must(QueryBuilders.termQuery(Constants.STATUS, status));
             if (status != null && !status.isEmpty()) {
                 query.must(QueryBuilders.termQuery(Constants.STATUS, status));
             }
@@ -1010,6 +1013,16 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery();
+
+            if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
+                MultiMatchQueryBuilder multiMatchQuery = QueryBuilders.multiMatchQuery(criteria.getQuery())
+                        .field("fullName.prefix", 2.0f)        // Autocomplete (edge_ngram)
+                        .field("fullName", 1.5f)               // Fuzzy/substring (ngram or standard)
+                        .field("fullName.keyword", 1.0f)       // Exact match
+                        .type(MultiMatchQueryBuilder.Type.BEST_FIELDS)
+                        .fuzziness(Fuzziness.AUTO);         // Typo tolerance
+                queryBuilder.must(multiMatchQuery);
+            }
 
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
@@ -1326,8 +1339,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .formId(request.getFormId())
                     .contextId(courseId)
                     .status(status)
-                    .createdBy(userId)
-                    .createdDate(new Date())
+                    .submittedBy(userId)
+                    .submittedDate(new Date())
                     .submitUrl(request.getSubmitUrl())
                     .submissionMeta(request.getSubmissionMeta())
                     .build();
@@ -1371,7 +1384,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                     .formId(request.getFormId())
                     .contextId(courseId)
                     .status(status)
-                    .createdBy(userId)
+                    .submittedBy(userId)
                     .submitUrl(request.getSubmitUrl())
                     .submissionMeta(request.getSubmissionMeta())
                     .build();
@@ -1394,15 +1407,15 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 // preserve original createdDate if available
                 Object createdDateObj = existingSubmission.get(Constants.CREATED_DATE);
                 if (createdDateObj instanceof Date) {
-                    submission.setCreatedDate((Date) createdDateObj);
+                    submission.setSubmittedDate((Date) createdDateObj);
                 } else {
-                    submission.setCreatedDate(new Date());
+                    submission.setSubmittedDate(new Date());
                 }
                 submission.setUpdatedBy(userId);
                 submission.setUpdatedDate(new Date());
             } else {
                 docId = UUID.randomUUID().toString();
-                submission.setCreatedDate(new Date());
+                submission.setSubmittedDate(new Date());
                 LOGGER.info("Creating fresh SUBMITTED docId={}", docId);
             }
 
