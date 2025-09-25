@@ -898,8 +898,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
                     .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
-                    .must(QueryBuilders.termQuery(Constants.STATUS, status));
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
             if (status != null && !status.isEmpty()) {
                 query.must(QueryBuilders.termQuery(Constants.STATUS, status));
             }
@@ -1237,6 +1236,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         HttpStatus.NOT_FOUND);
                 return response;
             }
+            if (!Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingSubmission.get(Constants.STATUS).toString())) {
+                ProjectUtil.errorResponse(response, "Invalid status. Only SUBMITTED assignment is allowed to give feedback" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
             String docId = existingSubmission.get(Constants.DOC_ID).toString();
             existingSubmission.remove(Constants.DOC_ID);
             FormSubmissionDocument submission = objectMapper.convertValue(existingSubmission, FormSubmissionDocument.class);
@@ -1248,7 +1252,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 status = request.getStatus().toUpperCase();
             }
             submission.setStatus(status);
-            submission.setUpdatedBy(request.getInstructorId());
+            submission.setUpdatedBy(userId);
             submission.setUpdatedDate(new Date());
 
             Map<String, Object> submissionMeta = new HashMap<>();
@@ -1405,7 +1409,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 docId = (docIdObj != null) ? docIdObj.toString() : UUID.randomUUID().toString();
 
                 // preserve original createdDate if available
-                Object createdDateObj = existingSubmission.get(Constants.CREATED_DATE);
+                Object createdDateObj = existingSubmission.get(Constants.SUBMITTED_DATE);
                 if (createdDateObj instanceof Date) {
                     submission.setSubmittedDate((Date) createdDateObj);
                 } else {
