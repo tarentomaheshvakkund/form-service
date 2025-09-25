@@ -41,7 +41,7 @@ public interface PathRoutes {
 		final String SEARCH_FORMS = "/searchForms";
 		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys";
         final String UPDATE_ASSIGNMENT_FEEDBACK = "/feedback";
-        final String PREVIEW_ANSWER_ASSIGNMENT = "/answer";
+        final String PREVIEW_ANSWER_ASSIGNMENT = "/submitDraft";
         final String SUBMIT_ANSWER_ASSIGNMENT = "/submit";
 	}
 
