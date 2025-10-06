@@ -171,8 +171,11 @@ public class AppConfiguration {
 
     @Value("${allowed.form.contexttype.list}")
     private String allowedFormContextTypeList;
-	
-	public String getFormTagIndex() {
+
+    @Value("${max.allowed.filter.list.size}")
+    private int maxAllowedFilterListSize;
+
+    public String getFormTagIndex() {
 		return formTagIndex;
 	}
 
@@ -466,5 +469,13 @@ public class AppConfiguration {
 
     public void setAllowedFormContextTypeList(String allowedFormContextTypeList) {
         this.allowedFormContextTypeList = allowedFormContextTypeList;
+    }
+
+    public int getMaxAllowedFilterListSize() {
+        return maxAllowedFilterListSize;
+    }
+
+    public void setMaxAllowedFilterListSize(int maxAllowedFilterListSize) {
+        this.maxAllowedFilterListSize = maxAllowedFilterListSize;
     }
 }

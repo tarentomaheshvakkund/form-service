@@ -1025,6 +1025,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
+                    Object valueForList = entry.getValue();
                     if (entry.getValue() instanceof String) {
                         String value = (String) entry.getValue();
                         if (value.contains("*")) {
@@ -1032,6 +1033,18 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         } else {
                             queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), value));
                         }
+                    }else if (valueForList instanceof List) {
+                        @SuppressWarnings("unchecked")
+                        List<Object> listValues = (List<Object>) valueForList;
+                        int maxListSize = appConfig.getMaxAllowedFilterListSize();
+                        if (listValues.size() > maxListSize) {
+                            LOGGER.warn("Filter '{}' list size {} exceeds allowed limit {}", entry.getKey(), listValues.size(), maxListSize);
+                            ProjectUtil.errorResponse(response,
+                                    "Too many values provided for filter '" + entry.getKey() + "' (max allowed = " + maxListSize + ").",
+                                    HttpStatus.BAD_REQUEST);
+                            return response;
+                        }
+                        queryBuilder.must(QueryBuilders.termsQuery(entry.getKey(), listValues));
                     } else {
                         queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), entry.getValue()));
                     }
@@ -1256,7 +1269,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             submission.setUpdatedDate(new Date());
 
             Map<String, Object> submissionMeta = new HashMap<>();
-            submissionMeta.put(Constants.TOTAL_MARKS, request.getTotalMarks());
+            submissionMeta.put(Constants.TOTAL_MARKS_GIVEN, request.getMarksGiven());
+            submissionMeta.put(Constants.MAXIMUM_MARKS, request.getMaximumMarks());
             submissionMeta.put(Constants.INSTRUCTOR_FEEDBACK, request.getInstructorFeedback());
             submissionMeta.put(Constants.INSTRUCTOR_ID, userId);
             submission.setSubmissionMeta(submissionMeta);

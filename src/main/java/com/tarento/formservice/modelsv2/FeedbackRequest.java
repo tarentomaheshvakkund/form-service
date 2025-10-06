@@ -10,7 +10,8 @@ import lombok.NoArgsConstructor;
 public class FeedbackRequest {
     private String formId;
     private String status;
-    private Integer totalMarks;
+    private Integer marksGiven;
+    private Integer maximumMarks;
     private String instructorFeedback;
     private String contextId;
     private String instructorId;
