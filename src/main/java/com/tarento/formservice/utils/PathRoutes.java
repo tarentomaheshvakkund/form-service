@@ -4,10 +4,15 @@ public interface PathRoutes {
 
 	public interface FormServiceApi {
 		final String FORMS_ROOT = "/forms";
+		final String FORMS_ROOT_V2 = "/forms/v2";
 
 		final String GET_ALL_FORMS = "/getAllForms";
 		final String GET_FORM_BY_ID = "/getFormById";
 		final String CREATE_FORM = "/createForm";
+		final String UPDATE_FORM = "/updateForm";
+		final String SEARCH = "/search";
+		final String FORM_SUBMISSION_SEARCH = "/submissions/search";
+		final String SAVE_FORM_SUBMIT = "/saveFormSubmit";
 		final String SAVE_FORM_SUBMIT_V1 = "/v1/saveFormSubmit";
 		final String SAVE_FORM_SUBMIT_BULK = "/saveFormSubmitBulk";
 		final String GET_ALL_APPLICATIONS = "/getAllApplications";

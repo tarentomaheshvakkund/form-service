@@ -1,0 +1,205 @@
+package com.tarento.formservice.utils;
+
+import com.tarento.formservice.modelsv2.FieldMeta;
+import com.tarento.formservice.modelsv2.FormRequest;
+import com.tarento.formservice.modelsv2.FormSubmissionRequest;
+import com.tarento.formservice.modelsv2.QuestionResponse;
+import com.tarento.formservice.service.UtilityService;
+import org.apache.commons.collections.MapUtils;
+import org.apache.commons.lang.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+
+import java.io.IOException;
+import java.util.*;
+
+@Service
+public class ValidationServiceV2 {
+
+    public static final Logger LOGGER = LoggerFactory.getLogger(ValidationServiceV2.class);
+
+    @Autowired
+    AppConfiguration appConfig;
+
+    @Autowired
+    private UtilityService utilityService;
+
+    public enum Status {
+        DRAFT,
+        SUBMITTED,
+        PUBLISH,
+        UNPUBLISH
+    }
+
+    public String validateCreateForm(FormRequest form, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (MapUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (form == null) {
+            return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
+        }
+        if (StringUtils.isBlank(form.getTitle())) {
+            return Constants.ResponseMessages.TITLE_MISSING;
+        }
+        if (form.getFields() == null || form.getFields().isEmpty()) {
+            return Constants.ResponseMessages.FIELD_MISSING;
+        }
+        if (form.getClientVersion() == null) {
+            return Constants.ResponseMessages.CLIENT_VERSION_MISSING;
+        } else if (form.getClientVersion() <= 0.0f) {
+            return Constants.ResponseMessages.INVALID_CLIENT_VERSION;
+        }
+        List<Integer> fieldOrders = new ArrayList<>();
+        for (FieldMeta field : form.getFields()) {
+            if (StringUtils.isBlank(field.getFieldType())) {
+                return Constants.ResponseMessages.FIELD_TYPE_MISSING;
+            }
+            if (StringUtils.isBlank(field.getName())) {
+                return Constants.ResponseMessages.FIELD_NAME_MISSING;
+            }
+            if (field.getOrder() == null) {
+                return Constants.ResponseMessages.FIELD_ORDER_MISSING;
+            } else if (field.getOrder() <= 0 || fieldOrders.contains(field.getOrder())) {
+                return Constants.ResponseMessages.INVALID_FIELD_ORDER;
+            }
+            fieldOrders.add(field.getOrder());
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public String validateUpdateForm(FormRequest form, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (MapUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (form == null) {
+            return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
+        }
+        if (StringUtils.isBlank(form.getTitle())) {
+            return Constants.ResponseMessages.TITLE_MISSING;
+        }
+
+        if (StringUtils.isBlank(form.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (form.getFields() == null || form.getFields().isEmpty()) {
+            return Constants.ResponseMessages.FIELD_MISSING;
+        }
+        if (form.getClientVersion() == null) {
+            return Constants.ResponseMessages.CLIENT_VERSION_MISSING;
+        } else if (form.getClientVersion() <= 0.0f) {
+            return Constants.ResponseMessages.INVALID_CLIENT_VERSION;
+        }
+        List<Integer> fieldOrders = new ArrayList<>();
+        for (FieldMeta field : form.getFields()) {
+            if (StringUtils.isBlank(field.getFieldType())) {
+                return Constants.ResponseMessages.FIELD_TYPE_MISSING;
+            }
+            if (StringUtils.isBlank(field.getName())) {
+                return Constants.ResponseMessages.FIELD_NAME_MISSING;
+            }
+            if (field.getOrder() == null) {
+                return Constants.ResponseMessages.FIELD_ORDER_MISSING;
+            } else if (field.getOrder() <= 0 || fieldOrders.contains(field.getOrder())) {
+                return Constants.ResponseMessages.INVALID_FIELD_ORDER;
+            }
+            fieldOrders.add(field.getOrder());
+        }
+        return Constants.ResponseCodes.SUCCESS;
+
+    }
+
+    public String validateSubmittedForm(FormSubmissionRequest submitRequest, String userId, Map<String, Object> userInfo) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }else {
+            userInfo.put(Constants.FULL_NAME, userData.get(Constants.FIRST_NAME));
+        }
+        if (submitRequest == null) {
+            return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getContextId())) {
+            return Constants.ResponseMessages.CONTEXT_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getContextName())) {
+            return Constants.ResponseMessages.CONTEXT_NAME_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getStatus())) {
+            return Constants.ResponseMessages.SUBMISSION_STATUS_MISSING;
+        }
+        String status = submitRequest.getStatus().toUpperCase();
+        if (!Status.DRAFT.name().equals(status) && !Status.SUBMITTED.name().equals(status)) {
+            return Constants.ResponseMessages.INVALID_SUBMISSION_STATUS;
+        }
+        if (submitRequest.getResponses() == null || submitRequest.getResponses().isEmpty()) {
+            if (Status.DRAFT.name().equals(status)) {
+                // Allow empty questions in draft
+                return Constants.ResponseCodes.SUCCESS;
+            }
+            return Constants.ResponseMessages.USER_SUBMISSION_RESPONSE_MISSING;
+        }
+
+        // Only validate answers if submitting
+        if (!Status.DRAFT.name().equals(status)) {
+            int index = 0;
+            for (QuestionResponse qr : submitRequest.getResponses()) {
+                index++;
+                if (qr == null) {
+                    return Constants.ResponseMessages.INVALID_USER_RESPONSE + index;
+                }
+                if (StringUtils.isBlank(qr.getQuestion())) {
+                    return Constants.ResponseMessages.QUESTION_TEXT_MISSING + index;
+                }
+                if (qr.getAnswer() == null || qr.getAnswer().toString().trim().isEmpty()) {
+                    return Constants.ResponseMessages.ANSWER_MISSING_FOR_QUESTION + qr.getQuestion();
+                }
+                if (StringUtils.isBlank(qr.getAnswerType())) {
+                    return Constants.ResponseMessages.ANSWER_TYPE_MISSING_FOR_QUESTION + qr.getQuestion();
+                }
+            }
+        }
+
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public void validateFormStatus(FormRequest form) {
+        if (StringUtils.isNotBlank(form.getStatus()) && form.getStatus().equalsIgnoreCase(Status.DRAFT.name())) {
+            form.setStatus(Status.DRAFT.name());
+        } else if (StringUtils.isNotBlank(form.getStatus())
+                && form.getStatus().equalsIgnoreCase(Status.UNPUBLISH.name())) {
+            form.setStatus(Status.UNPUBLISH.name());
+        } else {
+            form.setStatus(Status.PUBLISH.name());
+        }
+    }
+
+    public String validateSearchFilters(Map<String, Object> filters) {
+
+        if (filters == null || filters.isEmpty()) {
+            return Constants.ResponseCodes.SUCCESS;
+        }
+        List<String> allowed = appConfig.getAllowedSearchFiltersKeys();
+        List<String> invalidFields = new ArrayList<>();
+        for (String field : filters.keySet()) {
+            if (!allowed.contains(field)) {
+                invalidFields.add(field);
+            }
+        }
+        if (!invalidFields.isEmpty()) {
+            return "Unsupported filter fields: " + String.join(", ", invalidFields);
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+}
