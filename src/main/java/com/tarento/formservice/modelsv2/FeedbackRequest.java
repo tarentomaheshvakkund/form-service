@@ -15,4 +15,5 @@ public class FeedbackRequest {
     private String instructorFeedback;
     private String contextId;
     private String instructorId;
+    private String submittedBy;
 }

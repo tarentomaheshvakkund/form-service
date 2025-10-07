@@ -1242,7 +1242,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
                 return response;
             }
-            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, request.getContextId());
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), request.getSubmittedBy(), request.getContextId());
             if (MapUtils.isEmpty(existingSubmission))
             {
                 ProjectUtil.errorResponse(response, "No submission found for formId=" + request.getFormId(),
