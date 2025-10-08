@@ -1,8 +1,6 @@
 package com.tarento.formservice.modelsv2;
 
-import lombok.Builder;
-import lombok.Data;
-import lombok.ToString;
+import lombok.*;
 
 import java.util.Date;
 import java.util.List;
@@ -10,6 +8,8 @@ import java.util.Map;
 
 @Data
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor
 @ToString(includeFieldNames = true)
 public class FormSubmissionDocument {
     private String formId;
@@ -25,5 +25,6 @@ public class FormSubmissionDocument {
     private Date updatedDate;
     private List<QuestionResponse> responses;
     private Map<String, Object> submissionMeta;
+    private String submitUrl;
 }
 

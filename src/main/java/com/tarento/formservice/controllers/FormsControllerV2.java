@@ -1,6 +1,7 @@
 package com.tarento.formservice.controllers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.tarento.formservice.modelsv2.FeedbackRequest;
 import com.tarento.formservice.modelsv2.FormRequest;
 import com.tarento.formservice.modelsv2.FormSubmissionRequest;
 import com.tarento.formservice.modelsv2.SearchCriteria;
@@ -63,7 +64,7 @@ public class FormsControllerV2 {
             @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
             @RequestParam(Constants.FORM_ID) String formId,
             @RequestParam(Constants.CONTEXT_ID) String contextId,
-            @RequestParam(Constants.STATUS) String status) throws IOException {
+            @RequestParam(value = Constants.STATUS, required = false) String status) throws IOException {
 
         ApiResponse response = formsService.getUserSavedForm(formId, status, userId, contextId);
         return new ResponseEntity<>(response, response.getResponseCode());
@@ -81,5 +82,32 @@ public class FormsControllerV2 {
         ApiResponse response = formsService.searchUserFeedbackForms(criteria);
         return new ResponseEntity<>(response, response.getResponseCode());
     }
+
+    @PostMapping(value = PathRoutes.FormServiceApi.UPDATE_ASSIGNMENT_FEEDBACK)
+    public ResponseEntity<?> updateAssignmentFeedback(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @RequestBody FeedbackRequest request) throws IOException {
+
+        ApiResponse response = formsService.saveFeedback(request, userId);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
+    @PutMapping(value = PathRoutes.FormServiceApi.PREVIEW_ANSWER_ASSIGNMENT)
+    public ResponseEntity<?> saveOrUpdateAnswer(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @RequestBody FormSubmissionRequest request) throws IOException {
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId, true);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
+
+    @PostMapping(value = PathRoutes.FormServiceApi.SUBMIT_ANSWER_ASSIGNMENT)
+    public ResponseEntity<?> submitAnswer(
+            @RequestHeader(value = Constants.Parameters.X_USER_ID) String userId,
+            @RequestBody FormSubmissionRequest request) throws IOException {
+        ApiResponse response = formsService.processAssignmentAnswer(request, userId, false);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
+
 
 }

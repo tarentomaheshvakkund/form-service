@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -24,5 +25,6 @@ public class FormDocument {
     private List<FieldMeta> mandatoryFields;
     private Float version;
     private Float clientVersion;
+    private Map<String, Object> additionalProperties;
 }
 

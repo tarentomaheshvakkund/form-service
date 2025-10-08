@@ -166,10 +166,16 @@ public class AppConfiguration {
 	@Value("${es.search.timeout}")
 	private String esSearchTimeout;
 
-	@Value("${allowed.contexttype.map}")
-	private String allowedContextTypeMap;
-	
-	public String getFormTagIndex() {
+	@Value("${allowed.fields.contexttype.map}")
+	private String allowedFieldsContextTypeMap;
+
+    @Value("${allowed.form.contexttype.list}")
+    private String allowedFormContextTypeList;
+
+    @Value("${max.allowed.filter.list.size}")
+    private int maxAllowedFilterListSize;
+
+    public String getFormTagIndex() {
 		return formTagIndex;
 	}
 
@@ -447,13 +453,29 @@ public class AppConfiguration {
 
 	public Map<String, String> getAllowedContextTypeMap() {
 		try {
-			return new ObjectMapper().readValue(allowedContextTypeMap, new TypeReference<Map<String, String>>() {});
+			return new ObjectMapper().readValue(allowedFieldsContextTypeMap, new TypeReference<Map<String, String>>() {});
 		} catch (IOException e) {
 			throw new RuntimeException("Invalid context type map JSON", e);
 		}
 	}
 
 	public void setAllowedContextTypeMap(String allowedContextTypeMap) {
-		this.allowedContextTypeMap = allowedContextTypeMap;
+		this.allowedFieldsContextTypeMap = allowedContextTypeMap;
 	}
+
+    public List<String> getAllowedformContextTypeList() {
+           return Arrays.asList(allowedFormContextTypeList.split(","));
+    }
+
+    public void setAllowedFormContextTypeList(String allowedFormContextTypeList) {
+        this.allowedFormContextTypeList = allowedFormContextTypeList;
+    }
+
+    public int getMaxAllowedFilterListSize() {
+        return maxAllowedFilterListSize;
+    }
+
+    public void setMaxAllowedFilterListSize(int maxAllowedFilterListSize) {
+        this.maxAllowedFilterListSize = maxAllowedFilterListSize;
+    }
 }

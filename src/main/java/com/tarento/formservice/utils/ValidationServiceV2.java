@@ -1,9 +1,6 @@
 package com.tarento.formservice.utils;
 
-import com.tarento.formservice.modelsv2.FieldMeta;
-import com.tarento.formservice.modelsv2.FormRequest;
-import com.tarento.formservice.modelsv2.FormSubmissionRequest;
-import com.tarento.formservice.modelsv2.QuestionResponse;
+import com.tarento.formservice.modelsv2.*;
 import com.tarento.formservice.service.UtilityService;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.lang.StringUtils;
@@ -34,7 +31,11 @@ public class ValidationServiceV2 {
         UNPUBLISH
     }
 
-    public String validateCreateForm(FormRequest form, String userId) throws IOException {
+    public String validateCreateForm(FormRequest form, String userId, String requestContextType) throws IOException {
+
+        if (StringUtils.isNotBlank(requestContextType) && appConfig.getAllowedformContextTypeList().contains(requestContextType) && requestContextType.equals(Constants.ASSIGNMENT)) {
+            return validateCreateAssignment(form, userId);
+        }
 
         Map<String, Object> userData = utilityService.getUsersReadData(userId);
         if (MapUtils.isEmpty(userData)) {
@@ -198,6 +199,73 @@ public class ValidationServiceV2 {
         }
         if (!invalidFields.isEmpty()) {
             return "Unsupported filter fields: " + String.join(", ", invalidFields);
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public String validateCreateAssignment(FormRequest request, String userId) throws IOException {
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (MapUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+
+        if (request == null) {
+            return Constants.ResponseMessages.CHECK_REQUEST_PARAMS;
+        }
+
+        if (StringUtils.isBlank(request.getTitle())) {
+            return Constants.ResponseMessages.TITLE_MISSING;
+        }
+
+        Map<String, Object> props = request.getAdditionalProperties();
+        if (MapUtils.isEmpty(props)) {
+            return Constants.ResponseMessages.ADDITIONAL_PROPERTIES_MISSING;
+        }
+
+        if (props.get(Constants.BATCH_ID) == null ||
+                StringUtils.isBlank(props.get(Constants.BATCH_ID).toString())) {
+            return Constants.ResponseMessages.BATCH_ID_MISSING;
+        }
+
+        if (props.get(Constants.COURSE_ID) == null ||
+                StringUtils.isBlank(props.get(Constants.COURSE_ID).toString())) {
+            return Constants.ResponseMessages.COURSE_ID_MISSING;
+        }
+
+        if (props.get(Constants.ASSIGNMENT_URL) == null ||
+                StringUtils.isBlank(props.get(Constants.ASSIGNMENT_URL).toString())) {
+            return Constants.ResponseMessages.ASSIGNMENT_URL_MISSING;
+        }
+
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public String validateFeedback(FeedbackRequest submitRequest, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getContextId())) {
+            return Constants.ResponseMessages.CONTEXT_ID_MISSING;
+        }
+        return Constants.ResponseCodes.SUCCESS;
+    }
+
+    public String validateAnswerForAssignment(FormSubmissionRequest submitRequest, String userId) throws IOException {
+
+        Map<String, Object> userData = utilityService.getUsersReadData(userId);
+        if (CollectionUtils.isEmpty(userData)) {
+            return Constants.ResponseMessages.INVALID_USER_ID;
+        }
+        if (StringUtils.isBlank(submitRequest.getFormId())) {
+            return Constants.ResponseMessages.FORM_ID_MISSING;
+        }
+        if (StringUtils.isBlank(submitRequest.getSubmitUrl())) {
+            return Constants.ResponseMessages.SUBMIT_URL_MISSING;
         }
         return Constants.ResponseCodes.SUCCESS;
     }

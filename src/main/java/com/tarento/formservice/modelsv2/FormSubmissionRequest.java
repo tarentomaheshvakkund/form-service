@@ -19,5 +19,6 @@ public class FormSubmissionRequest {
     private Integer version;
     private List<QuestionResponse> responses;
     private Map<String, Object> submissionMeta;
+    private String submitUrl;
 }
 

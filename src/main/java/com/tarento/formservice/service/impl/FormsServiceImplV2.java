@@ -12,6 +12,8 @@ import com.tarento.formservice.service.FormsServiceV2;
 import com.tarento.formservice.service.UtilityService;
 import com.tarento.formservice.utils.*;
 import org.apache.commons.collections.MapUtils;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.action.bulk.BulkItemResponse;
 import org.elasticsearch.action.bulk.BulkRequest;
@@ -45,8 +47,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
-import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.util.*;
@@ -82,8 +82,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         List<FieldMeta> fields = request.getFields();
 
         try {
+            String requestContextType = request.getContextType();
             LOGGER.info("Starting createForm for formId={} by userId={}", formId, userId);
-            String validation = validationService.validateCreateForm(request, userId);
+            String validation = validationService.validateCreateForm(request, userId, requestContextType);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed for formCreation by userId {}: {}", userId, validation);
                 ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
@@ -91,15 +92,17 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
             validationService.validateFormStatus(request);
 
-            if (fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
+            if (CollectionUtils.isNotEmpty(fields) && fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
                 LOGGER.warn("Form field size exceeded. Max allowed: {}, Provided: {}", appConfig.getMaxAllowedFormFieldsSizeCreate(), fields.size());
                 ProjectUtil.errorResponse(response, "Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSizeCreate(), HttpStatus.BAD_REQUEST);
                 return response;
             }
 
             // Create and index the main form document
-            FormDocument formDoc = buildFormDoc(request, formId, userId);
-            addAdditionalMandatoryFormFields(formDoc);
+            FormDocument formDoc = buildFormDoc(request, formId, userId, requestContextType);
+            if (!Constants.ASSIGNMENT.equals(requestContextType)) {
+                addAdditionalMandatoryFormFields(formDoc);
+            }
             Boolean formSaveResponse = elasticsearchRepo.writeDatatoElastic(formDoc, formObjectId, appConfig.getFormIndexV2());
             if (Boolean.FALSE.equals(formSaveResponse)) {
                 LOGGER.error("Error while saving the form metadata");
@@ -107,32 +110,37 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            // Prepare bulk question documents
-            BulkRequest bulkRequest = new BulkRequest();
-            Gson gson = new Gson();
-            addFieldDocumentsToBulkRequest(fields, formId, bulkRequest, gson);
-            // Bulk insert all question docs
-            BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
-            if (bulkResponse.hasFailures()) {
-                LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
-                // Collect IDs of successfully indexed field docs
-                List<String> successfullyIndexedFieldIds = new ArrayList<>();
-                for (BulkItemResponse itemResponse : bulkResponse.getItems()) {
-                    if (!itemResponse.isFailed()) {
-                        successfullyIndexedFieldIds.add(itemResponse.getId());
-                    }
-                }
-                // Roll back form and successfully indexed fields
-                rollbackFormAndFields(appConfig.getFormIndexV2(), formObjectId, successfullyIndexedFieldIds, client);
-                LOGGER.info("Rollback completed for formId: {}", formId);
-                ProjectUtil.errorResponse(response, "Error while saving the form fields to DB. Partial data was removed.", HttpStatus.INTERNAL_SERVER_ERROR);
-                return response;
-            }
+           if (CollectionUtils.isNotEmpty(fields)) {
+               // Prepare bulk question documents
+               BulkRequest bulkRequest = new BulkRequest();
+               Gson gson = new Gson();
+               addFieldDocumentsToBulkRequest(fields, formId, bulkRequest, gson);
+               // Bulk insert all question docs
+               BulkResponse bulkResponse = client.bulk(bulkRequest, RequestOptions.DEFAULT);
+               if (bulkResponse.hasFailures()) {
+                   LOGGER.error("Bulk indexing failed: {}", bulkResponse.buildFailureMessage());
+                   // Collect IDs of successfully indexed field docs
+                   List<String> successfullyIndexedFieldIds = new ArrayList<>();
+                   for (BulkItemResponse itemResponse : bulkResponse.getItems()) {
+                       if (!itemResponse.isFailed()) {
+                           successfullyIndexedFieldIds.add(itemResponse.getId());
+                       }
+                   }
+                   // Roll back form and successfully indexed fields
+                   rollbackFormAndFields(appConfig.getFormIndexV2(), formObjectId, successfullyIndexedFieldIds, client);
+                   LOGGER.info("Rollback completed for formId: {}", formId);
+                   ProjectUtil.errorResponse(response, "Error while saving the form fields to DB. Partial data was removed.", HttpStatus.INTERNAL_SERVER_ERROR);
+                   return response;
+               }
+           }
 
-            LOGGER.info("Form created successfully with ID: {} and {} fields", formId, fields.size());
+            LOGGER.info("Form created successfully with ID: {} ", formId);
             data.put(Constants.FORM_ID, formId);
             data.put(Constants.FORM_OBJECT_ID, formObjectId);
-            data.put(Constants.TOTAL_FIELDS, fields.size());
+            if (CollectionUtils.isNotEmpty(fields)) {
+                data.put(Constants.TOTAL_FIELDS, fields.size());
+            }
+
             Map<String, Object> responseMap = new HashMap<>();
             responseMap.put(Constants.RESPONSE, data);
             response.setResponse(responseMap);
@@ -161,9 +169,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         return fieldContextTypeMap.get(field.getFieldType());
     }
 
-    private FormDocument buildFormDoc(FormRequest request, String formId, String userId) {
+    private FormDocument buildFormDoc(FormRequest request, String formId, String userId, String requestContextType) {
+        String contextType = !StringUtils.isEmpty(requestContextType)
+                ? requestContextType
+                : Constants.FORM;
         return FormDocument.builder()
-                .contextType(Constants.FORM)
+                .contextType(contextType)
                 .formId(formId)
                 .title(request.getTitle())
                 .status(Constants.PUBLISH)
@@ -172,6 +183,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 .createdDate(System.currentTimeMillis())
                 .createdBy(userId)
                 .meta(request.getMeta())
+                .additionalProperties(request.getAdditionalProperties())
                 .build();
     }
 
@@ -532,7 +544,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             BoolQueryBuilder queryBuilder = QueryBuilders.boolQuery()
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM));
+                    .should(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.FORM))
+                    .should(QueryBuilders.termQuery(Constants.CONTEXT_TYPE, Constants.ASSIGNMENT))
+                    .minimumShouldMatch(1);
 
             if (criteria.getQuery() != null && !criteria.getQuery().trim().isEmpty()) {
                 MultiMatchQueryBuilder multiMatchQuery = QueryBuilders.multiMatchQuery(criteria.getQuery())
@@ -624,7 +638,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             List<Map<String, Object>> finalResults = new ArrayList<>();
             for (Map<String, Object> form : forms) {
                 String formId = String.valueOf(form.get(Constants.FORM_ID));
-                if (includeFields) {
+                String contextType = String.valueOf(form.get(Constants.CONTEXT_TYPE));
+                if (includeFields && !Constants.ASSIGNMENT.equalsIgnoreCase(contextType)) {
                     List<Map<String, Object>> fields = formFieldsMap.getOrDefault(formId, Collections.emptyList());
                     form.put(Constants.FIELDS, fields);
                 }
@@ -873,7 +888,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
             Map<String, Object> userData = utilityService.getUsersReadData(userId);
-            if (CollectionUtils.isEmpty(userData)) {
+            if (MapUtils.isEmpty(userData)) {
                 LOGGER.warn("Invalid user ID: {}", userId);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.INVALID_USER_ID, HttpStatus.BAD_REQUEST);
                 return response;
@@ -883,8 +898,11 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             BoolQueryBuilder query = QueryBuilders.boolQuery()
                     .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
                     .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId))
-                    .must(QueryBuilders.termQuery(Constants.STATUS, status));
+                    .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+            if (status != null && !status.isEmpty()) {
+                query.must(QueryBuilders.termQuery(Constants.STATUS, status));
+            }
+
 
             SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
                     .query(query)
@@ -1007,6 +1025,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             if (criteria.getFilters() != null && !criteria.getFilters().isEmpty()) {
                 for (Map.Entry<String, Object> entry : criteria.getFilters().entrySet()) {
+                    Object valueForList = entry.getValue();
                     if (entry.getValue() instanceof String) {
                         String value = (String) entry.getValue();
                         if (value.contains("*")) {
@@ -1014,6 +1033,24 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         } else {
                             queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), value));
                         }
+                    }else if (valueForList instanceof List) {
+                        List<?> listValues = (List<?>) valueForList;
+                        if (CollectionUtils.isEmpty(listValues)){
+                            LOGGER.warn("Filter '{}' has null list value", entry.getKey());
+                            ProjectUtil.errorResponse(response,
+                                    "Filter '" + entry.getKey() + "' contains a null list value.",
+                                    HttpStatus.BAD_REQUEST);
+                            return response;
+                        }
+                        int maxListSize = appConfig.getMaxAllowedFilterListSize();
+                        if (listValues.size() > maxListSize) {
+                            LOGGER.warn("Filter '{}' list size {} exceeds allowed limit {}", entry.getKey(), listValues.size(), maxListSize);
+                            ProjectUtil.errorResponse(response,
+                                    "Too many values provided for filter '" + entry.getKey() + "' (max allowed = " + maxListSize + ").",
+                                    HttpStatus.BAD_REQUEST);
+                            return response;
+                        }
+                        queryBuilder.must(QueryBuilders.termsQuery(entry.getKey(), listValues));
                     } else {
                         queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), entry.getValue()));
                     }
@@ -1053,7 +1090,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             // ---------------- Aggregations ----------------
-            if (!StringUtils.isEmpty(criteria.getGroupBy())) {
+            if (StringUtils.isNotEmpty(criteria.getGroupBy())) {
                 TermsAggregationBuilder aggregation = AggregationBuilders
                         .terms("groupedCounts")
                         .field(criteria.getGroupBy());
@@ -1159,5 +1196,275 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
     private boolean isInvalid(String value) {
         return org.apache.commons.lang3.StringUtils.isBlank(value);
     }
+
+    private Map<String, Object> getFormInfoByFormId(String formId) {
+        try {
+            SearchRequest searchRequest = new SearchRequest(appConfig.getFormIndexV2());
+
+            BoolQueryBuilder query = QueryBuilders.boolQuery()
+                    .filter(QueryBuilders.termQuery(Constants.FORM_ID, formId));
+
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                    .query(query)
+                    .size(1);
+
+            searchRequest.source(sourceBuilder);
+
+            SearchResponse response = elasticsearchRepo.executeSearchRequest(searchRequest);
+
+            if (response.getHits().getTotalHits() > 0) {
+                SearchHit hit = response.getHits().getAt(0);
+                Map<String, Object> source = hit.getSourceAsMap();
+
+                Map<String, Object> result = new HashMap<>();
+                result.put(Constants.CONTEXT_TYPE, source.get(Constants.CONTEXT_TYPE));
+
+                // nested additionalProperties
+                Object additionalPropsObj = source.get(Constants.ADDITIONAL_PROPERTIES);
+                if (additionalPropsObj instanceof Map) {
+                    Map<String, Object> additionalProps = (Map<String, Object>) additionalPropsObj;
+                    result.put(Constants.COURSE_ID, additionalProps.get(Constants.COURSE_ID));
+                } else {
+                    result.put(Constants.COURSE_ID, null);
+                }
+
+                return result;
+            }
+        } catch (Exception e) {
+            LOGGER.error("Error while fetching form by formId={}", formId, e);
+        }
+        return null;
+    }
+
+    @Override
+    public ApiResponse saveFeedback(FeedbackRequest request, String userId) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.feedback", "1.0");
+        Map<String, Object> data = new HashMap<>();
+        try {
+            LOGGER.info("Starting feedback submission by userId={}", userId);
+            String validation = validationService.validateFeedback(request, userId);
+            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed for feedback submission. userId={}, reason={}", userId, validation);
+                ProjectUtil.errorResponse(response, validation, HttpStatus.INTERNAL_SERVER_ERROR);
+                return response;
+            }
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), request.getSubmittedBy(), request.getContextId());
+            if (MapUtils.isEmpty(existingSubmission)) {
+                ProjectUtil.errorResponse(response, "No submission found for formId=" + request.getFormId(),
+                        HttpStatus.NOT_FOUND);
+                return response;
+            }
+            if (!Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingSubmission.get(Constants.STATUS).toString())) {
+                ProjectUtil.errorResponse(response, "Invalid status. Only SUBMITTED assignment is allowed to give feedback" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
+            String docId = existingSubmission.get(Constants.DOC_ID).toString();
+            existingSubmission.remove(Constants.DOC_ID);
+            FormSubmissionDocument submission = objectMapper.convertValue(existingSubmission, FormSubmissionDocument.class);
+
+            String status = Constants.EVALUATED;
+            if (StringUtils.isNotEmpty(request.getStatus())
+                    && "Evaluated".equalsIgnoreCase(request.getStatus())) {
+                status = request.getStatus().toUpperCase();
+            }
+            submission.setStatus(status);
+            submission.setUpdatedBy(userId);
+            submission.setUpdatedDate(new Date());
+
+            Map<String, Object> submissionMeta = new HashMap<>();
+            submissionMeta.put(Constants.TOTAL_MARKS_GIVEN, request.getMarksGiven());
+            submissionMeta.put(Constants.MAXIMUM_MARKS, request.getMaximumMarks());
+            submissionMeta.put(Constants.INSTRUCTOR_FEEDBACK, request.getInstructorFeedback());
+            submissionMeta.put(Constants.INSTRUCTOR_ID, userId);
+            submission.setSubmissionMeta(submissionMeta);
+            String json = objectMapper.writeValueAsString(submission);
+            IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
+                    .source(json, XContentType.JSON);
+
+            IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
+
+            data.put(Constants.DOCUMENT_ID, esResponse.getId());
+            data.put(Constants.FORM_ID, request.getFormId());
+            data.put(Constants.SAVED_STATUS, submission.getStatus());
+            Map<String, Object> responseMap = new HashMap<>();
+            responseMap.put(Constants.RESPONSE, data);
+            response.setResponse(responseMap);
+
+            LOGGER.info("Feedback submission [{}] saved successfully. Doc ID: {}", request.getFormId(), esResponse.getId());
+            return response;
+        } catch (Exception e) {
+            LOGGER.error("Error while submitting feedback: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error while submitting feedback: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+    @Override
+    public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId, boolean isDraft) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.processAssignmentAnswer", "1.0");
+        try {
+            LOGGER.info("Starting process to {} assignment answer for formId={} by userId={}",
+                    (isDraft ? "preview" : "submit"), request.getFormId(), userId);
+
+            String validation = validationService.validateAnswerForAssignment(request, userId);
+            if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
+                LOGGER.warn("Validation failed. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
+                ProjectUtil.errorResponse(response, validation, HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            Map<String, Object> formInfo = getFormInfoByFormId(request.getFormId());
+            if (MapUtils.isEmpty(formInfo)) {
+                LOGGER.warn("Assignment not found for formId={}", request.getFormId());
+                ProjectUtil.errorResponse(response,
+                        "Assignment not found for formId=" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
+            if (!Constants.ASSIGNMENT.equalsIgnoreCase((String) formInfo.get(Constants.CONTEXT_TYPE))) {
+                LOGGER.warn("Form is not of type assignment. formId={}", request.getFormId());
+                ProjectUtil.errorResponse(response,
+                        "Form is not of type assignment. formId=" + request.getFormId(),
+                        HttpStatus.BAD_REQUEST);
+                return response;
+            }
+            String courseId = (String) formInfo.get(Constants.COURSE_ID);
+
+            if (isDraft) {
+                return handlePreviewSubmission(request, userId, courseId, Constants.DRAFT);
+            } else {
+                return handleFinalSubmission(request, userId, courseId, Constants.SUBMITTED_CAPS);
+            }
+
+        } catch (Exception e) {
+            LOGGER.error("Error while processing assignment answer: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error while processing assignment answer: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+
+    public ApiResponse handlePreviewSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.handlePreviewSubmission", "1.0");
+        try {
+            LOGGER.info("Handling PREVIEW for formId={} userId={}", request.getFormId(), userId);
+
+            FormSubmissionDocument submission = FormSubmissionDocument.builder()
+                    .formId(request.getFormId())
+                    .contextId(courseId)
+                    .status(status)
+                    .submittedBy(userId)
+                    .submittedDate(new Date())
+                    .submitUrl(request.getSubmitUrl())
+                    .submissionMeta(request.getSubmissionMeta())
+                    .build();
+
+            String docId;
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, courseId);
+            if (MapUtils.isNotEmpty(existingSubmission)) {
+                String existingStatus = (String) existingSubmission.get(Constants.STATUS);
+
+                if (Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingStatus)) {
+                    LOGGER.warn("User {} tried PREVIEW but already SUBMITTED", userId);
+                    ProjectUtil.errorResponse(response, "Assignment already submitted. Preview not allowed.",
+                            HttpStatus.BAD_REQUEST);
+                    return response;
+                }
+
+                docId = existingSubmission.get(Constants.DOC_ID).toString();
+                submission.setUpdatedBy(userId);
+                submission.setUpdatedDate(new Date());
+            } else {
+                docId = UUID.randomUUID().toString();
+                LOGGER.info("Creating new PREVIEW docId={}", docId);
+            }
+
+            return saveSubmissionToEs(submission, docId, request.getFormId(), status, response);
+
+        } catch (Exception e) {
+            LOGGER.error("Error in preview submission: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error in preview submission: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+    public ApiResponse handleFinalSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.handleFinalSubmission", "1.0");
+        try {
+            LOGGER.info("Handling FINAL SUBMIT for formId={} userId={}", request.getFormId(), userId);
+
+            FormSubmissionDocument submission = FormSubmissionDocument.builder()
+                    .formId(request.getFormId())
+                    .contextId(courseId)
+                    .status(status)
+                    .submittedBy(userId)
+                    .submitUrl(request.getSubmitUrl())
+                    .submissionMeta(request.getSubmissionMeta())
+                    .build();
+
+            String docId;
+            Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), userId, courseId);
+            if (MapUtils.isNotEmpty(existingSubmission)) {
+                String existingStatus = (String) existingSubmission.get(Constants.STATUS);
+
+                if (Constants.SUBMITTED_CAPS.equalsIgnoreCase(existingStatus)) {
+                    LOGGER.warn("User {} tried RESUBMIT but already SUBMITTED", userId);
+                    ProjectUtil.errorResponse(response, "Assignment already submitted. Resubmission not allowed.",
+                            HttpStatus.BAD_REQUEST);
+                    return response;
+                }
+
+                Object docIdObj = existingSubmission.get(Constants.DOC_ID);
+                docId = (docIdObj != null) ? docIdObj.toString() : UUID.randomUUID().toString();
+
+                Object createdDateObj = existingSubmission.get(Constants.SUBMITTED_DATE);
+                if (createdDateObj instanceof Date) {
+                    submission.setSubmittedDate((Date) createdDateObj);
+                } else {
+                    submission.setSubmittedDate(new Date());
+                }
+                submission.setUpdatedBy(userId);
+                submission.setUpdatedDate(new Date());
+            } else {
+                docId = UUID.randomUUID().toString();
+                submission.setSubmittedDate(new Date());
+                LOGGER.info("Creating fresh SUBMITTED docId={}", docId);
+            }
+
+            return saveSubmissionToEs(submission, docId, request.getFormId(), status, response);
+
+        } catch (Exception e) {
+            LOGGER.error("Error in final submission: {}", e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error in final submission: " + e.getMessage(),
+                    HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
+
+    private ApiResponse saveSubmissionToEs(FormSubmissionDocument submission, String docId,
+                                           String formId, String status, ApiResponse response) throws IOException {
+        String json = objectMapper.writeValueAsString(submission);
+        IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
+                .source(json, XContentType.JSON);
+
+        IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put(Constants.DOCUMENT_ID, esResponse.getId());
+        data.put(Constants.FORM_ID, formId);
+        data.put(Constants.SAVED_STATUS, status);
+
+        Map<String, Object> responseMap = new HashMap<>();
+        responseMap.put(Constants.RESPONSE, data);
+        response.setResponse(responseMap);
+
+        LOGGER.info("Saved assignment [{}] with status={} docId={}", formId, status, esResponse.getId());
+        return response;
+    }
+
 
 }

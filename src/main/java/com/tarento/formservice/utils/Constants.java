@@ -114,6 +114,13 @@ public interface Constants {
         static final String INVALID_USER_ID = "Invalid userId";
         static final String CONTEXT_ID_MISSING = "Context ID is missing";
         static final String CONTEXT_NAME_MISSING = "Context name is missing";
+
+        public static final String ADDITIONAL_PROPERTIES_MISSING = "Additional properties are required";
+        public static final String BATCH_ID_MISSING = "BatchId is required";
+        public static final String COURSE_ID_MISSING = "CourseId is required";
+        public static final String ASSIGNMENT_URL_MISSING = "AssignmentUrl is required";
+        static final String SUBMIT_URL_MISSING = "submitUrl is missing";
+
     }
 
     static final String HTTP = "https://";
@@ -214,6 +221,16 @@ public interface Constants {
     public static final String API_VERSION_1 = "1.0";
     public static final String PROFILE_DETAILS = "profileDetails";
     public static final String EXCEPTION = "Exception in %s : %s";
+    public static final String ASSIGNMENT = "assignment";
+    public static final String BATCH_ID = "batchId";
+    public static final String COURSE_ID = "courseId";
+    public static final String ASSIGNMENT_URL = "assignmentUrl";
+    public static final String EVALUATED = "EVALUATED";
+    public static final String TOTAL_MARKS_GIVEN = "marksGiven";
+    public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
+    public static final String INSTRUCTOR_ID = "instructorId";
+    public static final String MAXIMUM_MARKS = "maximumMarks";
+
 
     interface ServiceTypes {
         public static final String APPLICATION = "Application";
