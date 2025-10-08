@@ -12,6 +12,8 @@ import com.tarento.formservice.service.FormsServiceV2;
 import com.tarento.formservice.service.UtilityService;
 import com.tarento.formservice.utils.*;
 import org.apache.commons.collections.MapUtils;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.elasticsearch.ElasticsearchException;
 import org.elasticsearch.action.bulk.BulkItemResponse;
 import org.elasticsearch.action.bulk.BulkRequest;
@@ -45,8 +47,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
-import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.util.*;
@@ -92,7 +92,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
             validationService.validateFormStatus(request);
 
-            if (!CollectionUtils.isEmpty(fields) && fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
+            if (CollectionUtils.isNotEmpty(fields) && fields.size() > Integer.parseInt(appConfig.getMaxAllowedFormFieldsSizeCreate())) {
                 LOGGER.warn("Form field size exceeded. Max allowed: {}, Provided: {}", appConfig.getMaxAllowedFormFieldsSizeCreate(), fields.size());
                 ProjectUtil.errorResponse(response, "Maximum allowed form fields size is " + appConfig.getMaxAllowedFormFieldsSizeCreate(), HttpStatus.BAD_REQUEST);
                 return response;
@@ -110,7 +110,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-           if (!CollectionUtils.isEmpty(fields)) {
+           if (CollectionUtils.isNotEmpty(fields)) {
                // Prepare bulk question documents
                BulkRequest bulkRequest = new BulkRequest();
                Gson gson = new Gson();
@@ -137,7 +137,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             LOGGER.info("Form created successfully with ID: {} ", formId);
             data.put(Constants.FORM_ID, formId);
             data.put(Constants.FORM_OBJECT_ID, formObjectId);
-            if (fields != null) {
+            if (CollectionUtils.isNotEmpty(fields)) {
                 data.put(Constants.TOTAL_FIELDS, fields.size());
             }
 
@@ -888,7 +888,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
             Map<String, Object> userData = utilityService.getUsersReadData(userId);
-            if (CollectionUtils.isEmpty(userData)) {
+            if (MapUtils.isEmpty(userData)) {
                 LOGGER.warn("Invalid user ID: {}", userId);
                 ProjectUtil.errorResponse(response, Constants.ResponseMessages.INVALID_USER_ID, HttpStatus.BAD_REQUEST);
                 return response;
@@ -1034,8 +1034,14 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                             queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), value));
                         }
                     }else if (valueForList instanceof List) {
-                        @SuppressWarnings("unchecked")
-                        List<Object> listValues = (List<Object>) valueForList;
+                        List<?> listValues = (List<?>) valueForList;
+                        if (CollectionUtils.isEmpty(listValues)){
+                            LOGGER.warn("Filter '{}' has null list value", entry.getKey());
+                            ProjectUtil.errorResponse(response,
+                                    "Filter '" + entry.getKey() + "' contains a null list value.",
+                                    HttpStatus.BAD_REQUEST);
+                            return response;
+                        }
                         int maxListSize = appConfig.getMaxAllowedFilterListSize();
                         if (listValues.size() > maxListSize) {
                             LOGGER.warn("Filter '{}' list size {} exceeds allowed limit {}", entry.getKey(), listValues.size(), maxListSize);
@@ -1084,7 +1090,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             // ---------------- Aggregations ----------------
-            if (!StringUtils.isEmpty(criteria.getGroupBy())) {
+            if (StringUtils.isNotEmpty(criteria.getGroupBy())) {
                 TermsAggregationBuilder aggregation = AggregationBuilders
                         .terms("groupedCounts")
                         .field(criteria.getGroupBy());
@@ -1243,8 +1249,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
             Map<String, Object> existingSubmission = isFormSubmissionExist(request.getFormId(), request.getSubmittedBy(), request.getContextId());
-            if (MapUtils.isEmpty(existingSubmission))
-            {
+            if (MapUtils.isEmpty(existingSubmission)) {
                 ProjectUtil.errorResponse(response, "No submission found for formId=" + request.getFormId(),
                         HttpStatus.NOT_FOUND);
                 return response;
@@ -1258,9 +1263,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             existingSubmission.remove(Constants.DOC_ID);
             FormSubmissionDocument submission = objectMapper.convertValue(existingSubmission, FormSubmissionDocument.class);
 
-            // 4️⃣ Update fields
             String status = Constants.EVALUATED;
-            if (!StringUtils.isEmpty(request.getStatus())
+            if (StringUtils.isNotEmpty(request.getStatus())
                     && "Evaluated".equalsIgnoreCase(request.getStatus())) {
                 status = request.getStatus().toUpperCase();
             }
@@ -1274,15 +1278,12 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             submissionMeta.put(Constants.INSTRUCTOR_FEEDBACK, request.getInstructorFeedback());
             submissionMeta.put(Constants.INSTRUCTOR_ID, userId);
             submission.setSubmissionMeta(submissionMeta);
-
-            // 5️⃣ Index again (overwrite existing doc)
             String json = objectMapper.writeValueAsString(submission);
             IndexRequest indexRequest = new IndexRequest(appConfig.getFormDataIndexV2(), Constants.DOC_TYPE, docId)
                     .source(json, XContentType.JSON);
 
             IndexResponse esResponse = client.index(indexRequest, RequestOptions.DEFAULT);
 
-            // 6️⃣ Prepare API response
             data.put(Constants.DOCUMENT_ID, esResponse.getId());
             data.put(Constants.FORM_ID, request.getFormId());
             data.put(Constants.SAVED_STATUS, submission.getStatus());
@@ -1292,7 +1293,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
 
             LOGGER.info("Feedback submission [{}] saved successfully. Doc ID: {}", request.getFormId(), esResponse.getId());
             return response;
-        }catch (Exception e) {
+        } catch (Exception e) {
             LOGGER.error("Error while submitting feedback: {}", e.getMessage(), e);
             ProjectUtil.errorResponse(response, "Error while submitting feedback: " + e.getMessage(),
                     HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1307,7 +1308,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             LOGGER.info("Starting process to {} assignment answer for formId={} by userId={}",
                     (isDraft ? "preview" : "submit"), request.getFormId(), userId);
 
-            // 1️⃣ Validate request
             String validation = validationService.validateAnswerForAssignment(request, userId);
             if (!Constants.ResponseCodes.SUCCESS.equals(validation)) {
                 LOGGER.warn("Validation failed. formId={}, userId={}, reason={}", request.getFormId(), userId, validation);
@@ -1315,7 +1315,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            // 2️⃣ Ensure form exists & is assignment type
             Map<String, Object> formInfo = getFormInfoByFormId(request.getFormId());
             if (MapUtils.isEmpty(formInfo)) {
                 LOGGER.warn("Assignment not found for formId={}", request.getFormId());
@@ -1422,7 +1421,6 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 Object docIdObj = existingSubmission.get(Constants.DOC_ID);
                 docId = (docIdObj != null) ? docIdObj.toString() : UUID.randomUUID().toString();
 
-                // preserve original createdDate if available
                 Object createdDateObj = existingSubmission.get(Constants.SUBMITTED_DATE);
                 if (createdDateObj instanceof Date) {
                     submission.setSubmittedDate((Date) createdDateObj);
