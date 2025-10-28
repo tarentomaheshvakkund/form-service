@@ -1489,7 +1489,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             }
 
             BoolQueryBuilder query = QueryBuilders.boolQuery()
-                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId));
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
+                    .must(QueryBuilders.termQuery(Constants.STATUS, Constants.SUBMITTED_CAPS));
 
             BoolQueryBuilder shouldQueries = QueryBuilders.boolQuery();
             for (Map<String, String> item : formContextList) {
