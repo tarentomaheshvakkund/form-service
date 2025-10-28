@@ -175,6 +175,9 @@ public class AppConfiguration {
     @Value("${max.allowed.filter.list.size}")
     private int maxAllowedFilterListSize;
 
+    @Value("${forms.bulk.maxLimit}")
+    private int maxBulkFetchLimit;
+
     public String getFormTagIndex() {
 		return formTagIndex;
 	}
@@ -478,4 +481,9 @@ public class AppConfiguration {
     public void setMaxAllowedFilterListSize(int maxAllowedFilterListSize) {
         this.maxAllowedFilterListSize = maxAllowedFilterListSize;
     }
+
+    public int getMaxBulkFetchLimit() {
+        return maxBulkFetchLimit;
+    }
+
 }
