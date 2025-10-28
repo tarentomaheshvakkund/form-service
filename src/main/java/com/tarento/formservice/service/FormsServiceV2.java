@@ -23,4 +23,5 @@ public interface FormsServiceV2 {
     public ApiResponse searchUserFeedbackForms(SearchCriteria criteria);
     public ApiResponse saveFeedback(FeedbackRequest feedbackRequest, String userId) throws IOException;
     public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId, boolean isDraft) throws IOException;
+    public ApiResponse getUserSavedFormsBulk(Map<String, Object> requestBody);
 }

@@ -1466,5 +1466,87 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         return response;
     }
 
+    public ApiResponse getUserSavedFormsBulk(Map<String, Object> requestBody) {
+        ApiResponse response = ProjectUtil.createDefaultResponse("api.bulkGetApplicationsById", "2.0");
+        Map<String, Object> responseMap = new HashMap<>();
+        String userId = (String) requestBody.get(Constants.Parameters.USER_ID);
+        List<Map<String, String>> formContextList =
+                (List<Map<String, String>>) requestBody.get(Constants.Parameters.FORM_CONTEXT_LIST);
 
+        try {
+            LOGGER.info("Fetching bulk saved forms for userId={} totalFormCount={}", userId, formContextList.size());
+
+            if (isInvalid(userId)) {
+                LOGGER.warn(Constants.ResponseMessages.USER_ID_MISSING);
+                ProjectUtil.errorResponse(response, Constants.ResponseMessages.USER_ID_MISSING, HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            if (formContextList == null || formContextList.isEmpty()) {
+                LOGGER.warn("Form context list is empty");
+                ProjectUtil.errorResponse(response, "Form context list cannot be empty", HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            BoolQueryBuilder query = QueryBuilders.boolQuery()
+                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId));
+
+            BoolQueryBuilder shouldQueries = QueryBuilders.boolQuery();
+            for (Map<String, String> item : formContextList) {
+                String formId = item.get(Constants.FORM_ID);
+                String contextId = item.get(Constants.CONTEXT_ID);
+                if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
+                    BoolQueryBuilder pairQuery = QueryBuilders.boolQuery()
+                            .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
+                            .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+                    shouldQueries.should(pairQuery);
+                }
+            }
+
+            query.must(shouldQueries);
+
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                    .query(query)
+                    .fetchSource(new String[]{Constants.FORM_ID, Constants.CONTEXT_ID, Constants.STATUS}, null)
+                    .size(formContextList.size());
+
+            SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
+                    .source(sourceBuilder);
+
+            SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
+            SearchHits hits = searchResponse.getHits();
+
+            List<Map<String, Object>> submissionStatusList = new ArrayList<>();
+            for (Map<String, String> item : formContextList) {
+                Map<String, Object> entry = new HashMap<>();
+                entry.put(Constants.FORM_ID, item.get(Constants.FORM_ID));
+                entry.put(Constants.CONTEXT_ID, item.get(Constants.CONTEXT_ID));
+                entry.put(Constants.SUBMITTED, false);
+                submissionStatusList.add(entry);
+            }
+
+            for (SearchHit hit : hits.getHits()) {
+                Map<String, Object> data = hit.getSourceAsMap();
+                String formId = (String) data.get(Constants.FORM_ID);
+                String contextId = (String) data.get(Constants.CONTEXT_ID);
+
+                for (Map<String, Object> entry : submissionStatusList) {
+                    if (entry.get(Constants.FORM_ID).equals(formId) && entry.get(Constants.CONTEXT_ID).equals(contextId)) {
+                        entry.put(Constants.SUBMITTED, true);
+                        break;
+                    }
+                }
+            }
+
+            responseMap.put(Constants.RESPONSE, submissionStatusList);
+            response.setResponse(responseMap);
+            LOGGER.info("Fetched bulk saved form status successfully for userId={}", userId);
+            return response;
+
+        } catch (Exception e) {
+            LOGGER.error("Error fetching bulk saved forms for user [{}]: {}", userId, e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error fetching bulk saved forms: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
 }
