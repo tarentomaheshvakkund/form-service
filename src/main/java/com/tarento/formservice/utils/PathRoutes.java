@@ -4,10 +4,15 @@ public interface PathRoutes {
 
 	public interface FormServiceApi {
 		final String FORMS_ROOT = "/forms";
+		final String FORMS_ROOT_V2 = "/forms/v2";
 
 		final String GET_ALL_FORMS = "/getAllForms";
 		final String GET_FORM_BY_ID = "/getFormById";
 		final String CREATE_FORM = "/createForm";
+		final String UPDATE_FORM = "/updateForm";
+		final String SEARCH = "/search";
+		final String FORM_SUBMISSION_SEARCH = "/submissions/search";
+		final String SAVE_FORM_SUBMIT = "/saveFormSubmit";
 		final String SAVE_FORM_SUBMIT_V1 = "/v1/saveFormSubmit";
 		final String SAVE_FORM_SUBMIT_BULK = "/saveFormSubmitBulk";
 		final String GET_ALL_APPLICATIONS = "/getAllApplications";
@@ -34,7 +39,10 @@ public interface PathRoutes {
 		final String TAG_FORM_TO_COURSE = "/tagFormToCourse";
 		final String UNTAG_FORM_TO_COURSE = "/untagFormToCourse";
 		final String SEARCH_FORMS = "/searchForms";
-		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys"; 
+		final String GET_COURSE_LIST_FOR_SURVEY = "/getCourseListForSurveys";
+        final String UPDATE_ASSIGNMENT_FEEDBACK = "/feedback";
+        final String PREVIEW_ANSWER_ASSIGNMENT = "/submitDraft";
+        final String SUBMIT_ANSWER_ASSIGNMENT = "/submit";
 	}
 
 	public interface JsonFormServiceApi {

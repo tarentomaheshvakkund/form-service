@@ -1,10 +1,17 @@
 package com.tarento.formservice.utils;
 
+import org.codehaus.jackson.map.ObjectMapper;
+import org.codehaus.jackson.type.TypeReference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 
 import lombok.Getter;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 @Configuration
 @SuppressWarnings("all")
@@ -95,8 +102,80 @@ public class AppConfiguration {
 
 	@Value("${kafka.topics.nps.survey.submission}")
 	private String surveyKafkaTopic;
-	
-	public String getFormTagIndex() {
+
+	@Value("${es.fs.forms.index.name.v2}")
+	private String formIndexV2;
+
+	@Value("${es.fs.formsdata.index.name.v2}")
+	private String formDataIndexV2;
+
+	@Value("${max.allowed.page}")
+	private String maxAllowedPage;
+
+	@Value("${max.allowed.page.size}")
+	private String maxAllowedPageSize;
+
+	@Value("${allowed.search.filters.keys}")
+	private String allowedSearchFiltersKeys;
+
+	@Value("${max.allowed.form.fields.size.create}")
+	private String maxAllowedFormFieldsSizeCreate;
+
+	@Value("${redis.host.name}")
+	private String redisHostName;
+
+	@Value("${redis.port}")
+	private String redisPort;
+
+	@Value("${cb.redis.maxIdle}")
+	private Integer redisMaxIdle;
+
+	@Value("${cb.redis.maxTotal}")
+	private Integer redisMaxTotal;
+
+	@Value("${cb.redis.minIdle}")
+	private Integer redisMinIdle;
+
+	@Value("${cb.redis.testOnBorrow}")
+	private Boolean redisTestOnBorrow;
+
+	@Value("${cb.redis.testOnReturn}")
+	private Boolean redisTestOnReturn;
+
+	@Value("${cb.redis.testWhileIdle}")
+	private Boolean redisTestWhileIdle;
+
+	@Value("${cb.redis.minEvictableIdleTimeMillis}")
+	private Long redisMinEvictableIdleTimeMillis;
+
+	@Value("${cb.redis.numTestsPerEvictionRun}")
+	private Integer redisNumTestsPerEvictionRun;
+
+	@Value("${cb.redis.blockWhenExhausted}")
+	private Boolean redisBlockWhenExhausted;
+
+	@Value("${basic.profile.fields}")
+	private String basicProfileFields;
+
+	@Value("${max.allowed.form.fields.size.search}")
+	private String maxAllowedFormFieldsSizeSearch;
+
+	@Value("${get.all.applications.response.size}")
+	private String getAllApplicationsResponseSize;
+
+	@Value("${es.search.timeout}")
+	private String esSearchTimeout;
+
+	@Value("${allowed.fields.contexttype.map}")
+	private String allowedFieldsContextTypeMap;
+
+    @Value("${allowed.form.contexttype.list}")
+    private String allowedFormContextTypeList;
+
+    @Value("${max.allowed.filter.list.size}")
+    private int maxAllowedFilterListSize;
+
+    public String getFormTagIndex() {
 		return formTagIndex;
 	}
 
@@ -319,4 +398,84 @@ public class AppConfiguration {
 	public void setSurveyKafkaTopic(String surveyKafkaTopic) {
 		this.surveyKafkaTopic = surveyKafkaTopic;
 	}
+
+	public String getFormIndexV2() {
+		return formIndexV2;
+	}
+
+	public void setFormIndexV2(String formIndexV2) {
+		this.formIndexV2 = formIndexV2;
+	}
+
+	public String getFormDataIndexV2() {
+		return formDataIndexV2;
+	}
+
+	public void setFormDataIndexV2(String formDataIndexV2) {
+		this.formDataIndexV2 = formDataIndexV2;
+	}
+
+	public String getMaxAllowedPage() {
+		return maxAllowedPage;
+	}
+
+	public void setMaxAllowedPage(String maxAllowedPage) {
+		this.maxAllowedPage = maxAllowedPage;
+	}
+
+	public String getMaxAllowedPageSize() {
+		return maxAllowedPageSize;
+	}
+
+	public void setMaxAllowedPageSize(String maxAllowedPageSize) {
+		this.maxAllowedPageSize = maxAllowedPageSize;
+	}
+
+	public List<String> getAllowedSearchFiltersKeys() {
+		return Arrays.asList(allowedSearchFiltersKeys.split(","));
+	}
+
+	public void setAllowedSearchFiltersKeys(String allowedSearchFiltersKeys) {
+		this.allowedSearchFiltersKeys = allowedSearchFiltersKeys;
+	}
+
+	public String getMaxAllowedFormFieldsSizeCreate() {
+		return maxAllowedFormFieldsSizeCreate;
+	}
+
+	public void setMaxAllowedFormFieldsSizeCreate(String maxAllowedFormFieldsSize) {
+		this.maxAllowedFormFieldsSizeCreate = maxAllowedFormFieldsSizeCreate;
+	}
+
+	public List<String> getBasicProfileFields() {
+		return Arrays.asList(basicProfileFields.split(","));
+	}
+
+	public Map<String, String> getAllowedContextTypeMap() {
+		try {
+			return new ObjectMapper().readValue(allowedFieldsContextTypeMap, new TypeReference<Map<String, String>>() {});
+		} catch (IOException e) {
+			throw new RuntimeException("Invalid context type map JSON", e);
+		}
+	}
+
+	public void setAllowedContextTypeMap(String allowedContextTypeMap) {
+		this.allowedFieldsContextTypeMap = allowedContextTypeMap;
+	}
+
+    public List<String> getAllowedformContextTypeList() {
+           return Arrays.asList(allowedFormContextTypeList.split(","));
+    }
+
+    public void setAllowedFormContextTypeList(String allowedFormContextTypeList) {
+        this.allowedFormContextTypeList = allowedFormContextTypeList;
+    }
+
+    public int getMaxAllowedFilterListSize() {
+        return maxAllowedFilterListSize;
+    }
+
+    public void setMaxAllowedFilterListSize(int maxAllowedFilterListSize) {
+        this.maxAllowedFilterListSize = maxAllowedFilterListSize;
+    }
 }
