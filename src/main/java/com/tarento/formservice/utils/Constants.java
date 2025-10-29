@@ -232,6 +232,8 @@ public interface Constants {
     public static final String INSTRUCTOR_ID = "instructorId";
     public static final String MAXIMUM_MARKS = "maximumMarks";
     public static final String SUBMITTED = "submitted";
+    public static final String BULK_GET_APPLICATIONS_BY_ID = "api.bulkGetApplicationsById";
+    public static final String API_VERSION_V2 = "2.0";
 
 
     interface ServiceTypes {

@@ -1467,7 +1467,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
     }
 
     public ApiResponse getUserSavedFormsBulk(Map<String, Object> requestBody) {
-        ApiResponse response = ProjectUtil.createDefaultResponse("api.bulkGetApplicationsById", "2.0");
+        ApiResponse response = ProjectUtil.createDefaultResponse(Constants.BULK_GET_APPLICATIONS_BY_ID, Constants.API_VERSION_V2);
         Map<String, Object> responseMap = new HashMap<>();
         String userId = (String) requestBody.get(Constants.Parameters.USER_ID);
         List<Map<String, String>> formContextList =
@@ -1483,7 +1483,7 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            if (formContextList == null || formContextList.isEmpty()) {
+            if (CollectionUtils.isEmpty(formContextList)) {
                 LOGGER.warn("Form context list is empty");
                 ProjectUtil.errorResponse(response, "Form context list cannot be empty", HttpStatus.BAD_REQUEST);
                 return response;
