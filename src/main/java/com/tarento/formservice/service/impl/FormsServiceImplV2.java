@@ -1489,59 +1489,63 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                 return response;
             }
 
-            if (formContextList.size() > appConfig.getMaxBulkFetchLimit()) {
-                LOGGER.warn("Form context list exceeds limit: {}", formContextList.size());
-                ProjectUtil.errorResponse(response, "Maximum 50 form-context pairs are allowed per request", HttpStatus.BAD_REQUEST);
-                return response;
-            }
-
-            BoolQueryBuilder query = QueryBuilders.boolQuery()
-                    .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
-                    .must(QueryBuilders.termQuery(Constants.STATUS, Constants.SUBMITTED_CAPS));
-
-            BoolQueryBuilder shouldQueries = QueryBuilders.boolQuery();
-            int validPairs = 0;
-
-            for (Map<String, String> item : formContextList) {
-                String formId = item.get(Constants.FORM_ID);
-                String contextId = item.get(Constants.CONTEXT_ID);
-                if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
-                    BoolQueryBuilder pairQuery = QueryBuilders.boolQuery()
-                            .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
-                            .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
-                    shouldQueries.should(pairQuery);
-                    validPairs++;
-                }
-            }
-
-            if (validPairs == 0) {
-                LOGGER.warn("No valid formId-contextId pairs provided.");
-                ProjectUtil.errorResponse(response, "No valid formId-contextId pairs provided.", HttpStatus.BAD_REQUEST);
-                return response;
-            }
-
-            shouldQueries.minimumShouldMatch(1);
-            query.must(shouldQueries);
-
-            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
-                    .query(query)
-                    .fetchSource(new String[]{Constants.FORM_ID, Constants.CONTEXT_ID, Constants.STATUS}, null)
-                    .size(Math.min(validPairs, 1000));
-
-            SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
-                    .source(sourceBuilder);
-
-            SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
-            SearchHits hits = searchResponse.getHits();
+            int batchSize = appConfig.getMaxBulkFetchLimit();
+            LOGGER.info("Using batch size: {}", batchSize);
 
             Set<String> submittedKeys = new HashSet<>();
-            for (SearchHit hit : hits.getHits()) {
-                Map<String, Object> data = hit.getSourceAsMap();
-                String formId = (String) data.get(Constants.FORM_ID);
-                String contextId = (String) data.get(Constants.CONTEXT_ID);
-                if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
-                    submittedKeys.add(formId + "_" + contextId);
+
+            for (int i = 0; i < formContextList.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, formContextList.size());
+                List<Map<String, String>> batchList = formContextList.subList(i, end);
+
+                BoolQueryBuilder query = QueryBuilders.boolQuery()
+                        .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
+                        .must(QueryBuilders.termQuery(Constants.STATUS, Constants.SUBMITTED_CAPS));
+
+                BoolQueryBuilder shouldQueries = QueryBuilders.boolQuery();
+                int validPairs = 0;
+
+                for (Map<String, String> item : batchList) {
+                    String formId = item.get(Constants.FORM_ID);
+                    String contextId = item.get(Constants.CONTEXT_ID);
+                    if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
+                        BoolQueryBuilder pairQuery = QueryBuilders.boolQuery()
+                                .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
+                                .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+                        shouldQueries.should(pairQuery);
+                        validPairs++;
+                    }
                 }
+
+                if (validPairs == 0) {
+                    LOGGER.warn("No valid formId-contextId pairs found in this batch, skipping...");
+                    continue;
+                }
+
+                shouldQueries.minimumShouldMatch(1);
+                query.must(shouldQueries);
+
+                SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                        .query(query)
+                        .fetchSource(new String[]{Constants.FORM_ID, Constants.CONTEXT_ID, Constants.STATUS}, null)
+                        .size(validPairs);
+
+                SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
+                        .source(sourceBuilder);
+
+                SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
+                SearchHits hits = searchResponse.getHits();
+
+                for (SearchHit hit : hits.getHits()) {
+                    Map<String, Object> data = hit.getSourceAsMap();
+                    String formId = (String) data.get(Constants.FORM_ID);
+                    String contextId = (String) data.get(Constants.CONTEXT_ID);
+                    if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
+                        submittedKeys.add(formId + "_" + contextId);
+                    }
+                }
+
+                LOGGER.info("Batch [{}-{}] fetched {} hits from ES", i, end, hits.getHits().length);
             }
 
             List<Map<String, Object>> submissionStatusList = new ArrayList<>();
@@ -1560,8 +1564,8 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
             responseMap.put(Constants.RESPONSE, submissionStatusList);
             response.setResponse(responseMap);
 
-            LOGGER.info("Fetched bulk saved form status successfully for userId={} totalHits={}",
-                    userId, hits.getTotalHits());
+            LOGGER.info("Fetched saved form statuses successfully for userId={} totalIdentifiers={} totalFound={}",
+                    userId, formContextList.size(), submittedKeys.size());
             return response;
 
         } catch (Exception e) {
