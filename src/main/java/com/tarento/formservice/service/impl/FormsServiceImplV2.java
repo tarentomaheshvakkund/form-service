@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
+import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.models.*;
 import com.tarento.formservice.modelsv2.*;
 import com.tarento.formservice.modelsv2.FormDocument;
@@ -1033,9 +1034,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         } else {
                             queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), value));
                         }
-                    }else if (valueForList instanceof List) {
+                    } else if (valueForList instanceof List) {
                         List<?> listValues = (List<?>) valueForList;
-                        if (CollectionUtils.isEmpty(listValues)){
+                        if (CollectionUtils.isEmpty(listValues)) {
                             LOGGER.warn("Filter '{}' has null list value", entry.getKey());
                             ProjectUtil.errorResponse(response,
                                     "Filter '" + entry.getKey() + "' contains a null list value.",
@@ -1346,6 +1347,70 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         }
     }
 
+    public ApiResponse submitFormV1ToV2(IncomingData incomingData, String submittedBy) throws IOException {
+        ApiResponse apiResponse = ProjectUtil.createDefaultResponse("api.saveFormSubmit", "2.0");
+        String formId = String.valueOf(incomingData.getFormId());
+
+        //Validate data object
+        Map<String, Object> dataObject = (Map<String, Object>) incomingData.getDataObject();
+        if (MapUtils.isEmpty(dataObject)) {
+            ProjectUtil.errorResponse(apiResponse, "Form data object is empty", HttpStatus.BAD_REQUEST);
+            return apiResponse;
+        }
+
+        //Fetch form structure
+        ApiResponse formReadResponse = getFormById(formId);
+        Map<String, Object> formReadResponseData = (Map<String, Object>) formReadResponse.get(Constants.RESPONSE);
+        if (!MapUtils.isEmpty(formReadResponseData)) {
+            List<Map<String, Object>> fields = (List<Map<String, Object>>) formReadResponseData.get(Constants.FIELDS);
+            //Build question-response list
+            List<QuestionResponse> questionAnswerObject = new ArrayList<>();
+            for (Map<String, Object> field : fields) {
+                String question = String.valueOf(field.get(Constants.NAME));
+                String contextType = (String) field.get(Constants.CONTEXT_TYPE);
+                if (Constants.QUESTION.equalsIgnoreCase(contextType)) {
+                    Object answerValue = dataObject.get(question)!=null? dataObject.get(question) : "";
+                    QuestionResponse questionResponse = new QuestionResponse();
+                    questionResponse.setQuestion(question);
+                    questionResponse.setAnswer(answerValue);
+                    questionResponse.setAnswerType(String.valueOf(field.get(Constants.FIELD_TYPE)));
+                    questionResponse.setQuestionId(String.valueOf(field.get(Constants.ID)));
+                    questionAnswerObject.add(questionResponse);
+                }
+            }
+
+            // Extract contextId and contextName from data
+            String courseIdAndName = (String) dataObject.get("Course ID and Name");
+            if (StringUtils.isEmpty(courseIdAndName)) {
+                LOGGER.error("Course ID and Name is null for formId: {}", formId);
+                ProjectUtil.errorResponse(apiResponse, "Course ID and Name is missing", HttpStatus.BAD_REQUEST);
+                return apiResponse;
+            }
+
+            String[] parts = courseIdAndName.split(",", 2);
+            String contextId = parts.length > 0 ? parts[0].trim() : "";
+            String contextName = parts.length > 1 ? parts[1].trim() : "";
+
+            if (contextId.isEmpty() || contextName.isEmpty()) {
+                ProjectUtil.errorResponse(apiResponse, "Invalid Course ID and Name format", HttpStatus.BAD_REQUEST);
+                return apiResponse;
+            }
+
+            FormSubmissionRequest formSubmissionRequest = new FormSubmissionRequest();
+            formSubmissionRequest.setFormId(formId);
+            formSubmissionRequest.setContextId(contextId);
+            formSubmissionRequest.setContextName(contextName);
+            formSubmissionRequest.setResponses(questionAnswerObject);
+            formSubmissionRequest.setStatus(Constants.SUBMITTED_CAPS);
+            formSubmissionRequest.setVersion(incomingData.getVersion());
+
+            apiResponse = submitForm(formSubmissionRequest, submittedBy);
+        } else {
+            LOGGER.error("Form is not available");
+            ProjectUtil.errorResponse(apiResponse, "Form is not available", HttpStatus.BAD_REQUEST);
+        }
+        return apiResponse;
+    }
 
     public ApiResponse handlePreviewSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.handlePreviewSubmission", "1.0");

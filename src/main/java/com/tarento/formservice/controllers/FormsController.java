@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.tarento.formservice.service.FormsServiceV2;
+import com.tarento.formservice.utils.*;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
@@ -69,6 +71,9 @@ public class FormsController {
 
 	@Autowired
 	private ValidationService validationService;
+
+    @Autowired
+    private FormsServiceV2 formsServiceV2;
 
 	@Value("${nps.form.id}")
     private Long npsID; 
@@ -193,9 +198,31 @@ public class FormsController {
 	@PostMapping(value = PathRoutes.FormServiceApi.SAVE_FORM_SUBMIT_V1)
 	public String saveFormSubmitv1(
 			@RequestHeader(value = Constants.Parameters.X_USER_INFO, required = false) String xUserInfo,
-			@RequestHeader(value = Constants.Parameters.X_USER_ID, required = false) String fullUserId,
+			@RequestHeader(value = Constants.Parameters.X_USER_ID, required = true) String fullUserId,
 			@RequestBody IncomingData incomingData) throws IOException {
 
+        Object formIdObj = incomingData.getFormId();
+        if (formIdObj == null) {
+            return ResponseGenerator.failureResponse("Invalid form id");
+        }
+        String formId = String.valueOf(formIdObj);
+        boolean isNpsIdMatched =
+                (npsID != null && npsID.toString().equalsIgnoreCase(formId)) ||
+                        (npsUpgradedID != null && npsUpgradedID.toString().equalsIgnoreCase(formId)) ||
+                        (secondaryNpsID != null && secondaryNpsID.toString().equalsIgnoreCase(formId));
+
+        if (!isNpsIdMatched) {
+            ApiResponse apiResponse = formsServiceV2.submitFormV1ToV2(incomingData, fullUserId);
+
+            if (apiResponse != null && Constants.SUCCESS.equalsIgnoreCase(apiResponse.getParams().getStatus())) {
+                return ResponseGenerator.successResponse(Boolean.TRUE);
+            } else {
+                String errorMsg = (apiResponse != null && apiResponse.getParams() != null)
+                        ? apiResponse.getParams().getErrMsg()
+                        : "Form submission failed";
+                return ResponseGenerator.failureResponse(errorMsg);
+            }
+        }
 		String validation = validationService.validateSubmittedApplication(incomingData);
 		String userID = resolveUserId(fullUserId);
 		logger.info("User ID fetched : " + userID);

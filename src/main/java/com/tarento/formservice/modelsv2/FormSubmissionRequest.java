@@ -1,8 +1,6 @@
 package com.tarento.formservice.modelsv2;
 
-import lombok.Builder;
-import lombok.Data;
-import lombok.ToString;
+import lombok.*;
 
 import java.util.List;
 import java.util.Map;
@@ -10,6 +8,8 @@ import java.util.Map;
 @Data
 @Builder
 @ToString(includeFieldNames = true)
+@NoArgsConstructor(access = AccessLevel.PUBLIC)
+@AllArgsConstructor
 public class FormSubmissionRequest {
     private String formId;
     private String contextId;

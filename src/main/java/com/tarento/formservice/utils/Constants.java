@@ -234,6 +234,8 @@ public interface Constants {
     public static final String SUBMITTED = "submitted";
     public static final String BULK_GET_APPLICATIONS_BY_ID = "api.bulkGetApplicationsById";
     public static final String API_VERSION_V2 = "2.0";
+    public static final String QUESTION = "question";
+    public static final String FIELD_TYPE = "fieldType";
 
 
     interface ServiceTypes {
