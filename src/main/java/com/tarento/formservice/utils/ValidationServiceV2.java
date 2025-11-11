@@ -159,9 +159,6 @@ public class ValidationServiceV2 {
                 if (qr == null) {
                     return Constants.ResponseMessages.INVALID_USER_RESPONSE + index;
                 }
-                if (StringUtils.isBlank(qr.getQuestion())) {
-                    return Constants.ResponseMessages.QUESTION_TEXT_MISSING + index;
-                }
                 if (qr.getAnswer() == null || qr.getAnswer().toString().trim().isEmpty()) {
                     return Constants.ResponseMessages.ANSWER_MISSING_FOR_QUESTION + qr.getQuestion();
                 }
