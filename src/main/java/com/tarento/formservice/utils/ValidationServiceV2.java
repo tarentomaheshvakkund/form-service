@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.ObjectUtils;
 
 import java.io.IOException;
 import java.util.*;
@@ -156,11 +157,14 @@ public class ValidationServiceV2 {
             int index = 0;
             for (QuestionResponse qr : submitRequest.getResponses()) {
                 index++;
-                if (qr == null) {
+                if (ObjectUtils.isEmpty(qr)) {
                     return Constants.ResponseMessages.INVALID_USER_RESPONSE + index;
                 }
-                if (qr.getAnswer() == null || qr.getAnswer().toString().trim().isEmpty()) {
-                    return Constants.ResponseMessages.ANSWER_MISSING_FOR_QUESTION + qr.getQuestion();
+                if (StringUtils.isBlank(qr.getQuestion())) {
+                    return Constants.ResponseMessages.QUESTION_TEXT_MISSING + index;
+                }
+                if (StringUtils.isBlank(qr.getQuestionId())) {
+                    return Constants.ResponseMessages.QUESTION_ID_MISSING + index;
                 }
                 if (StringUtils.isBlank(qr.getAnswerType())) {
                     return Constants.ResponseMessages.ANSWER_TYPE_MISSING_FOR_QUESTION + qr.getQuestion();
