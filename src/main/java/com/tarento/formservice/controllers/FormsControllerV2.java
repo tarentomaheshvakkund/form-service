@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.util.Map;
 
 @RestController
 @RequestMapping(PathRoutes.FormServiceApi.FORMS_ROOT_V2)
@@ -109,5 +110,9 @@ public class FormsControllerV2 {
         return new ResponseEntity<>(response, response.getResponseCode());
     }
 
-
+    @PostMapping(value = PathRoutes.FormServiceApi.BULK_GET_APPLICATIONS_BY_ID)
+    public ResponseEntity<?> getUserApplicationsBulk(@RequestBody Map<String, Object> requestBody) throws IOException {
+        ApiResponse response = formsService.getUserSavedFormsBulk(requestBody);
+        return new ResponseEntity<>(response, response.getResponseCode());
+    }
 }

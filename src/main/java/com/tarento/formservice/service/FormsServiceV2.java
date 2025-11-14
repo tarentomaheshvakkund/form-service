@@ -1,6 +1,7 @@
 package com.tarento.formservice.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.models.FormDetail;
 import com.tarento.formservice.modelsv2.FeedbackRequest;
 import com.tarento.formservice.modelsv2.FormRequest;
@@ -23,4 +24,6 @@ public interface FormsServiceV2 {
     public ApiResponse searchUserFeedbackForms(SearchCriteria criteria);
     public ApiResponse saveFeedback(FeedbackRequest feedbackRequest, String userId) throws IOException;
     public ApiResponse processAssignmentAnswer(FormSubmissionRequest request, String userId, boolean isDraft) throws IOException;
+    public ApiResponse getUserSavedFormsBulk(Map<String, Object> requestBody);
+    public ApiResponse submitFormV1ToV2(IncomingData incomingData, String submittedBy) throws IOException;
 }

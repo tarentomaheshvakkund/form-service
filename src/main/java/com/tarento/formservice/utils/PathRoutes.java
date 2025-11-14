@@ -43,6 +43,7 @@ public interface PathRoutes {
         final String UPDATE_ASSIGNMENT_FEEDBACK = "/feedback";
         final String PREVIEW_ANSWER_ASSIGNMENT = "/submitDraft";
         final String SUBMIT_ANSWER_ASSIGNMENT = "/submit";
+        final String BULK_GET_APPLICATIONS_BY_ID = "/bulkGetApplicationsById";
 	}
 
 	public interface JsonFormServiceApi {

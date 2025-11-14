@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.gson.Gson;
+import com.tarento.formservice.model.IncomingData;
 import com.tarento.formservice.models.*;
 import com.tarento.formservice.modelsv2.*;
 import com.tarento.formservice.modelsv2.FormDocument;
@@ -1033,9 +1034,9 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
                         } else {
                             queryBuilder.must(QueryBuilders.termQuery(entry.getKey(), value));
                         }
-                    }else if (valueForList instanceof List) {
+                    } else if (valueForList instanceof List) {
                         List<?> listValues = (List<?>) valueForList;
-                        if (CollectionUtils.isEmpty(listValues)){
+                        if (CollectionUtils.isEmpty(listValues)) {
                             LOGGER.warn("Filter '{}' has null list value", entry.getKey());
                             ProjectUtil.errorResponse(response,
                                     "Filter '" + entry.getKey() + "' contains a null list value.",
@@ -1346,6 +1347,70 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         }
     }
 
+    public ApiResponse submitFormV1ToV2(IncomingData incomingData, String submittedBy) throws IOException {
+        ApiResponse apiResponse = ProjectUtil.createDefaultResponse("api.saveFormSubmit", "2.0");
+        String formId = String.valueOf(incomingData.getFormId());
+
+        //Validate data object
+        Map<String, Object> dataObject = (Map<String, Object>) incomingData.getDataObject();
+        if (MapUtils.isEmpty(dataObject)) {
+            ProjectUtil.errorResponse(apiResponse, "Form data object is empty", HttpStatus.BAD_REQUEST);
+            return apiResponse;
+        }
+
+        //Fetch form structure
+        ApiResponse formReadResponse = getFormById(formId);
+        Map<String, Object> formReadResponseData = (Map<String, Object>) formReadResponse.get(Constants.RESPONSE);
+        if (!MapUtils.isEmpty(formReadResponseData)) {
+            List<Map<String, Object>> fields = (List<Map<String, Object>>) formReadResponseData.get(Constants.FIELDS);
+            //Build question-response list
+            List<QuestionResponse> questionAnswerObject = new ArrayList<>();
+            for (Map<String, Object> field : fields) {
+                String question = String.valueOf(field.get(Constants.NAME));
+                String contextType = (String) field.get(Constants.CONTEXT_TYPE);
+                if (Constants.QUESTION.equalsIgnoreCase(contextType)) {
+                    Object answerValue = dataObject.get(question)!=null? dataObject.get(question) : "";
+                    QuestionResponse questionResponse = new QuestionResponse();
+                    questionResponse.setQuestion(question);
+                    questionResponse.setAnswer(answerValue);
+                    questionResponse.setAnswerType(String.valueOf(field.get(Constants.FIELD_TYPE)));
+                    questionResponse.setQuestionId(String.valueOf(field.get(Constants.ID)));
+                    questionAnswerObject.add(questionResponse);
+                }
+            }
+
+            // Extract contextId and contextName from data
+            String courseIdAndName = (String) dataObject.get("Course ID and Name");
+            if (StringUtils.isEmpty(courseIdAndName)) {
+                LOGGER.error("Course ID and Name is null for formId: {}", formId);
+                ProjectUtil.errorResponse(apiResponse, "Course ID and Name is missing", HttpStatus.BAD_REQUEST);
+                return apiResponse;
+            }
+
+            String[] parts = courseIdAndName.split(",", 2);
+            String contextId = parts.length > 0 ? parts[0].trim() : "";
+            String contextName = parts.length > 1 ? parts[1].trim() : "";
+
+            if (contextId.isEmpty() || contextName.isEmpty()) {
+                ProjectUtil.errorResponse(apiResponse, "Invalid Course ID and Name format", HttpStatus.BAD_REQUEST);
+                return apiResponse;
+            }
+
+            FormSubmissionRequest formSubmissionRequest = new FormSubmissionRequest();
+            formSubmissionRequest.setFormId(formId);
+            formSubmissionRequest.setContextId(contextId);
+            formSubmissionRequest.setContextName(contextName);
+            formSubmissionRequest.setResponses(questionAnswerObject);
+            formSubmissionRequest.setStatus(Constants.SUBMITTED_CAPS);
+            formSubmissionRequest.setVersion(incomingData.getVersion());
+
+            apiResponse = submitForm(formSubmissionRequest, submittedBy);
+        } else {
+            LOGGER.error("Form is not available");
+            ProjectUtil.errorResponse(apiResponse, "Form is not available", HttpStatus.BAD_REQUEST);
+        }
+        return apiResponse;
+    }
 
     public ApiResponse handlePreviewSubmission(FormSubmissionRequest request, String userId, String courseId, String status) throws IOException {
         ApiResponse response = ProjectUtil.createDefaultResponse("api.handlePreviewSubmission", "1.0");
@@ -1466,5 +1531,112 @@ public class FormsServiceImplV2 implements FormsServiceV2 {
         return response;
     }
 
+    public ApiResponse getUserSavedFormsBulk(Map<String, Object> requestBody) {
+        ApiResponse response = ProjectUtil.createDefaultResponse(Constants.BULK_GET_APPLICATIONS_BY_ID, Constants.API_VERSION_V2);
+        Map<String, Object> responseMap = new HashMap<>();
+        String userId = (String) requestBody.get(Constants.Parameters.USER_ID);
+        List<Map<String, String>> formContextList =
+                (List<Map<String, String>>) requestBody.get(Constants.Parameters.FORM_CONTEXT_LIST);
 
+        try {
+            LOGGER.info("Fetching bulk saved forms for userId={} totalFormCount={}", userId,
+                    formContextList != null ? formContextList.size() : 0);
+
+            if (isInvalid(userId)) {
+                LOGGER.warn(Constants.ResponseMessages.USER_ID_MISSING);
+                ProjectUtil.errorResponse(response, Constants.ResponseMessages.USER_ID_MISSING, HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            if (CollectionUtils.isEmpty(formContextList)) {
+                LOGGER.warn("Form context list is empty");
+                ProjectUtil.errorResponse(response, "Form context list cannot be empty", HttpStatus.BAD_REQUEST);
+                return response;
+            }
+
+            int batchSize = appConfig.getMaxBulkFetchLimit();
+            LOGGER.info("Using batch size: {}", batchSize);
+
+            Set<String> submittedKeys = new HashSet<>();
+
+            for (int i = 0; i < formContextList.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, formContextList.size());
+                List<Map<String, String>> batchList = formContextList.subList(i, end);
+
+                BoolQueryBuilder query = QueryBuilders.boolQuery()
+                        .must(QueryBuilders.termQuery(Constants.SUBMITTED_BY, userId))
+                        .must(QueryBuilders.termQuery(Constants.STATUS, Constants.SUBMITTED_CAPS));
+
+                BoolQueryBuilder shouldQueries = QueryBuilders.boolQuery();
+                int validPairs = 0;
+
+                for (Map<String, String> item : batchList) {
+                    String formId = item.get(Constants.FORM_ID);
+                    String contextId = item.get(Constants.CONTEXT_ID);
+                    if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
+                        BoolQueryBuilder pairQuery = QueryBuilders.boolQuery()
+                                .must(QueryBuilders.termQuery(Constants.FORM_ID, formId))
+                                .must(QueryBuilders.termQuery(Constants.CONTEXT_ID, contextId));
+                        shouldQueries.should(pairQuery);
+                        validPairs++;
+                    }
+                }
+
+                if (validPairs == 0) {
+                    LOGGER.warn("No valid formId-contextId pairs found in this batch, skipping...");
+                    continue;
+                }
+
+                shouldQueries.minimumShouldMatch(1);
+                query.must(shouldQueries);
+
+                SearchSourceBuilder sourceBuilder = new SearchSourceBuilder()
+                        .query(query)
+                        .fetchSource(new String[]{Constants.FORM_ID, Constants.CONTEXT_ID, Constants.STATUS}, null)
+                        .size(validPairs);
+
+                SearchRequest searchRequest = new SearchRequest(appConfig.getFormDataIndexV2())
+                        .source(sourceBuilder);
+
+                SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
+                SearchHits hits = searchResponse.getHits();
+
+                for (SearchHit hit : hits.getHits()) {
+                    Map<String, Object> data = hit.getSourceAsMap();
+                    String formId = (String) data.get(Constants.FORM_ID);
+                    String contextId = (String) data.get(Constants.CONTEXT_ID);
+                    if (StringUtils.isNotBlank(formId) && StringUtils.isNotBlank(contextId)) {
+                        submittedKeys.add(formId + "_" + contextId);
+                    }
+                }
+
+                LOGGER.info("Batch [{}-{}] fetched {} hits from ES", i, end, hits.getHits().length);
+            }
+
+            List<Map<String, Object>> submissionStatusList = new ArrayList<>();
+            for (Map<String, String> item : formContextList) {
+                String formId = item.get(Constants.FORM_ID);
+                String contextId = item.get(Constants.CONTEXT_ID);
+                boolean submitted = submittedKeys.contains(formId + "_" + contextId);
+
+                Map<String, Object> entry = new HashMap<>();
+                entry.put(Constants.FORM_ID, formId);
+                entry.put(Constants.CONTEXT_ID, contextId);
+                entry.put(Constants.SUBMITTED, submitted);
+                submissionStatusList.add(entry);
+            }
+
+            responseMap.put(Constants.RESPONSE, submissionStatusList);
+            response.setResponse(responseMap);
+
+            LOGGER.info("Fetched saved form statuses successfully for userId={} totalIdentifiers={} totalFound={}",
+                    userId, formContextList.size(), submittedKeys.size());
+            return response;
+
+        } catch (Exception e) {
+            LOGGER.error("Error fetching bulk saved forms for user [{}]: {}", userId, e.getMessage(), e);
+            ProjectUtil.errorResponse(response, "Error fetching bulk saved forms: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return response;
+        }
+    }
 }

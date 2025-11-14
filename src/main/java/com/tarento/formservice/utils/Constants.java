@@ -64,6 +64,7 @@ public interface Constants {
 
         // filters
         static final String TO_CONSENT = "toConsent";
+        static final String FORM_CONTEXT_LIST = "formContextList";
     }
 
     interface WorkflowActions {
@@ -101,6 +102,7 @@ public interface Constants {
         static final String ANSWER_TYPE_MISSING_FOR_QUESTION = "Answer type missing for question: ";
         static final String USER_SUBMISSION_RESPONSE_MISSING = "User submission response is missing";
         static final String MANDATORY_FIELDS_MISSING = "Form Mandatory fields is missing";
+        static final String QUESTION_ID_MISSING = "Question ID is missing at position: ";
 
         static final String FORM_ID_MISSING = "Form ID is missing";
         static final String USER_ID_MISSING = "User ID is Missing";
@@ -230,6 +232,11 @@ public interface Constants {
     public static final String INSTRUCTOR_FEEDBACK = "instructorFeedback";
     public static final String INSTRUCTOR_ID = "instructorId";
     public static final String MAXIMUM_MARKS = "maximumMarks";
+    public static final String SUBMITTED = "submitted";
+    public static final String BULK_GET_APPLICATIONS_BY_ID = "api.bulkGetApplicationsById";
+    public static final String API_VERSION_V2 = "2.0";
+    public static final String QUESTION = "question";
+    public static final String FIELD_TYPE = "fieldType";
 
 
     interface ServiceTypes {
